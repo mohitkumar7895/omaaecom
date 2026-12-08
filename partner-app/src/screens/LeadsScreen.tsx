@@ -9,8 +9,16 @@ import {
   Vibration,
   Alert,
   RefreshControl,
+  Linking,
 } from "react-native";
 import { apiRequest } from "../api/client";
+
+const REJECT_REASONS = [
+  "Busy on another job",
+  "Location too far",
+  "Slot already booked",
+  "Tools/Parts unavailable",
+];
 
 export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => void }) {
   const [tab, setTab] = useState<"new" | "accepted" | "rejected">("new");
@@ -18,6 +26,7 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
   const [refreshing, setRefreshing] = useState(false);
   const [incomingLead, setIncomingLead] = useState<any | null>(null);
   const [countdown, setCountdown] = useState(0);
+  const [rejectTargetId, setRejectTargetId] = useState<number | null>(null);
 
   const load = async () => {
     setRefreshing(true);
@@ -75,17 +84,26 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
     }
   };
 
-  const handleReject = async (dispatchId: number) => {
+  const confirmReject = async (dispatchId: number, reason: string) => {
     try {
       await apiRequest(`/partner/leads/${dispatchId}/reject`, {
         method: "POST",
-        body: { reason: "Partner unavailable right now" },
+        body: { reason },
       });
+      setRejectTargetId(null);
       setIncomingLead(null);
       load();
     } catch (e: any) {
       Alert.alert("Error", e.message);
     }
+  };
+
+  const openMap = (b: any) => {
+    const url =
+      b.customer_lat && b.customer_lng
+        ? `https://www.google.com/maps/search/?api=1&query=${b.customer_lat},${b.customer_lng}`
+        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.address || "")}`;
+    Linking.openURL(url);
   };
 
   return (
@@ -107,7 +125,10 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} />}
       >
         {leads.length === 0 ? (
-          <Text style={styles.empty}>No {tab} leads right now.</Text>
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyTitle}>No {tab} leads</Text>
+            <Text style={styles.emptySub}>Pull down to refresh or ensure you are Online on Home.</Text>
+          </View>
         ) : (
           leads.map((item) => (
             <View key={item.dispatch_id} style={styles.card}>
@@ -116,7 +137,9 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
                 <Text style={styles.badge}>{item.booking.service_category}</Text>
               </View>
               <Text style={styles.customer}>{item.booking.customer_name}</Text>
-              <Text style={styles.meta}>📍 {item.booking.address}</Text>
+              <TouchableOpacity onPress={() => openMap(item.booking)}>
+                <Text style={styles.addressLink}>📍 {item.booking.address} (Tap for Map)</Text>
+              </TouchableOpacity>
               <Text style={styles.meta}>🗓 {item.booking.booking_date} • {item.booking.time_slot}</Text>
               {item.booking.customer_problem ? (
                 <Text style={styles.meta}>🔧 Problem: {item.booking.customer_problem}</Text>
@@ -124,11 +147,11 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
               {item.booking.admin_instructions ? (
                 <Text style={styles.adminNote}>Admin Note: {item.booking.admin_instructions}</Text>
               ) : null}
-              <Text style={styles.privacyTag}>Customer contact handled exclusively by OMAA Admin</Text>
+              <Text style={styles.privacyTag}>🔒 Customer phone hidden — Admin handles all calls</Text>
 
               {tab === "new" && item.seconds_remaining > 0 && (
                 <View style={styles.actionRow}>
-                  <TouchableOpacity style={styles.rejectBtn} onPress={() => handleReject(item.dispatch_id)}>
+                  <TouchableOpacity style={styles.rejectBtn} onPress={() => setRejectTargetId(item.dispatch_id)}>
                     <Text style={styles.btnText}>Reject</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.acceptBtn} onPress={() => handleAccept(item.dispatch_id)}>
@@ -141,6 +164,27 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
         )}
       </ScrollView>
 
+      {/* Reject Reason Picker Modal */}
+      <Modal visible={Boolean(rejectTargetId)} transparent animationType="fade">
+        <View style={styles.overlay}>
+          <View style={styles.reasonModal}>
+            <Text style={styles.reasonTitle}>Select Rejection Reason</Text>
+            {REJECT_REASONS.map((r) => (
+              <TouchableOpacity
+                key={r}
+                style={styles.reasonOption}
+                onPress={() => rejectTargetId && confirmReject(rejectTargetId, r)}
+              >
+                <Text style={styles.reasonOptionText}>{r}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity style={styles.cancelReasonBtn} onPress={() => setRejectTargetId(null)}>
+              <Text style={styles.cancelReasonText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       {/* Full-Screen Urban Company Style Incoming Lead Bell Modal */}
       <Modal visible={Boolean(incomingLead)} animationType="slide" transparent={false}>
         <View style={styles.modalScreen}>
@@ -151,9 +195,13 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
           {incomingLead && (
             <View style={styles.modalCard}>
               <Text style={styles.modalCategory}>{incomingLead.booking.service_category}</Text>
-              <Text style={styles.modalOrder}>Booking #{incomingLead.booking.order_id} • {incomingLead.booking.customer_name}</Text>
+              <Text style={styles.modalOrder}>
+                Booking #{incomingLead.booking.order_id} • {incomingLead.booking.customer_name}
+              </Text>
               <Text style={styles.modalDetail}>📍 {incomingLead.booking.address}</Text>
-              <Text style={styles.modalDetail}>🕒 {incomingLead.booking.booking_date} • {incomingLead.booking.time_slot}</Text>
+              <Text style={styles.modalDetail}>
+                🕒 {incomingLead.booking.booking_date} • {incomingLead.booking.time_slot}
+              </Text>
               {incomingLead.booking.customer_problem ? (
                 <Text style={styles.modalDetail}>🔧 {incomingLead.booking.customer_problem}</Text>
               ) : null}
@@ -162,9 +210,9 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
           <View style={styles.modalActions}>
             <TouchableOpacity
               style={[styles.rejectBtn, { paddingVertical: 16 }]}
-              onPress={() => incomingLead && handleReject(incomingLead.dispatch_id)}
+              onPress={() => incomingLead && setRejectTargetId(incomingLead.dispatch_id)}
             >
-              <Text style={[styles.btnText, { fontSize: 16 }]}>REJECT LEAD</Text>
+              <Text style={[styles.btnText, { fontSize: 16 }]}>REJECT</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.acceptBtn, { paddingVertical: 16 }]}
@@ -182,24 +230,34 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F8FAFC" },
   tabs: { flexDirection: "row", padding: 12, gap: 8, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderColor: "#E2E8F0" },
-  tabBtn: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: "center", backgroundColor: "#F1F5F9" },
+  tabBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center", backgroundColor: "#F1F5F9" },
   tabBtnActive: { backgroundColor: "#0F172A" },
   tabText: { fontSize: 12, fontWeight: "700", color: "#475569" },
   tabTextActive: { color: "#FFFFFF" },
   list: { padding: 14, paddingBottom: 32 },
-  empty: { textAlign: "center", color: "#64748B", marginTop: 40, fontSize: 14 },
+  emptyBox: { alignItems: "center", marginTop: 48, paddingHorizontal: 24 },
+  emptyTitle: { fontSize: 16, fontWeight: "800", color: "#334155" },
+  emptySub: { fontSize: 12, color: "#64748B", marginTop: 6, textAlign: "center" },
   card: { backgroundColor: "#FFFFFF", borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: "#E2E8F0" },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   orderId: { fontWeight: "800", fontSize: 14, color: "#0F172A" },
   badge: { backgroundColor: "#EEF2FF", color: "#4338CA", fontWeight: "700", fontSize: 11, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   customer: { fontSize: 15, fontWeight: "700", color: "#1E293B", marginTop: 6 },
+  addressLink: { fontSize: 12, color: "#2563EB", fontWeight: "600", marginTop: 4 },
   meta: { fontSize: 12, color: "#475569", marginTop: 4 },
-  adminNote: { fontSize: 12, color: "#B45309", backgroundColor: "#FEF3C7", padding: 6, borderRadius: 6, marginTop: 6 },
-  privacyTag: { fontSize: 11, color: "#64748B", fontStyle: "italic", marginTop: 8 },
+  adminNote: { fontSize: 12, color: "#B45309", backgroundColor: "#FEF3C7", padding: 8, borderRadius: 8, marginTop: 6 },
+  privacyTag: { fontSize: 11, color: "#64748B", marginTop: 8 },
   actionRow: { flexDirection: "row", gap: 10, marginTop: 12 },
-  acceptBtn: { flex: 1, backgroundColor: "#059669", borderRadius: 10, paddingVertical: 12, alignItems: "center" },
-  rejectBtn: { flex: 1, backgroundColor: "#E11D48", borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  acceptBtn: { flex: 1, backgroundColor: "#059669", borderRadius: 10, paddingVertical: 13, alignItems: "center" },
+  rejectBtn: { flex: 1, backgroundColor: "#E11D48", borderRadius: 10, paddingVertical: 13, alignItems: "center" },
   btnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13 },
+  overlay: { flex: 1, backgroundColor: "rgba(15,23,42,0.7)", justifyContent: "center", padding: 24 },
+  reasonModal: { backgroundColor: "#FFFFFF", borderRadius: 16, padding: 18 },
+  reasonTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A", marginBottom: 12 },
+  reasonOption: { paddingVertical: 13, borderBottomWidth: 1, borderColor: "#F1F5F9" },
+  reasonOptionText: { fontSize: 14, fontWeight: "600", color: "#1E293B" },
+  cancelReasonBtn: { marginTop: 12, alignItems: "center", paddingVertical: 10 },
+  cancelReasonText: { color: "#64748B", fontWeight: "700" },
   modalScreen: { flex: 1, backgroundColor: "#0F172A", padding: 24, justifyContent: "center", alignItems: "center" },
   bellTitle: { color: "#FACC15", fontSize: 20, fontWeight: "900", letterSpacing: 1, marginBottom: 20 },
   timerCircle: { width: 110, height: 110, borderRadius: 55, borderWidth: 5, borderColor: "#10B981", justifyContent: "center", alignItems: "center", marginBottom: 24 },

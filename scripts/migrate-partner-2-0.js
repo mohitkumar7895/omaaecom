@@ -129,6 +129,43 @@ async function runMigration() {
       )
     `);
 
+    // Ensure Partner 2.0 columns exist even if an older `partners` table already existed
+    console.log("Checking partners table extensions...");
+    await conn.query(`ALTER TABLE partners MODIFY COLUMN name VARCHAR(255) NOT NULL DEFAULT ''`).catch(() => {});
+    await conn.query(`ALTER TABLE partners MODIFY COLUMN password_hash VARCHAR(255) NOT NULL DEFAULT ''`).catch(() => {});
+    await addColumnIfMissing(conn, dbName, "partners", "partner_code", "VARCHAR(30) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "full_name", "VARCHAR(255) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "profile_photo_url", "LONGTEXT DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "address", "TEXT DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "city", "VARCHAR(120) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "service_area", "VARCHAR(255) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "base_lat", "DECIMAL(10, 7) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "base_lng", "DECIMAL(10, 7) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "service_radius_km", "DECIMAL(6, 2) NOT NULL DEFAULT 15.00");
+    await addColumnIfMissing(conn, dbName, "partners", "experience_years", "VARCHAR(50) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "emergency_contact_name", "VARCHAR(255) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "emergency_contact_phone", "VARCHAR(20) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "bank_account_holder", "VARCHAR(255) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "bank_branch", "VARCHAR(255) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "bank_account_number", "VARCHAR(100) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "bank_ifsc", "VARCHAR(30) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "cancelled_cheque_url", "LONGTEXT DEFAULT NULL");
+    await conn.query(`ALTER TABLE partners MODIFY COLUMN kyc_status ENUM('PENDING','UNDER_REVIEW','APPROVED','REJECTED','SUSPENDED','Pending','Submitted','Verified','Rejected') NOT NULL DEFAULT 'PENDING'`).catch(() => {});
+    await addColumnIfMissing(conn, dbName, "partners", "kyc_rejection_reason", "TEXT DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "is_active", "BOOLEAN NOT NULL DEFAULT FALSE");
+    await addColumnIfMissing(conn, dbName, "partners", "verified_by_admin_id", "INT DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "verified_at", "DATETIME DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "is_available", "BOOLEAN NOT NULL DEFAULT FALSE");
+    await addColumnIfMissing(conn, dbName, "partners", "max_daily_jobs", "INT NOT NULL DEFAULT 5");
+    await addColumnIfMissing(conn, dbName, "partners", "current_lat", "DECIMAL(10, 7) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "current_lng", "DECIMAL(10, 7) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "location_updated_at", "DATETIME DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "wallet_balance", "DECIMAL(12, 2) NOT NULL DEFAULT 0.00");
+    await addColumnIfMissing(conn, dbName, "partners", "min_wallet_balance_override", "DECIMAL(10, 2) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "partners", "total_ratings", "INT NOT NULL DEFAULT 0");
+    await conn.query(`UPDATE partners SET full_name = COALESCE(full_name, name), partner_code = COALESCE(partner_code, CONCAT('OMAA-P-', id)) WHERE full_name IS NULL OR partner_code IS NULL`).catch(() => {});
+    await conn.query(`ALTER TABLE partner_documents MODIFY COLUMN file_url LONGTEXT NOT NULL`).catch(() => {});
+
     await conn.query(`
       CREATE TABLE IF NOT EXISTS partner_login_otps (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -529,6 +566,12 @@ async function runMigration() {
         INDEX idx_audit_action (action, created_at)
       )
     `);
+
+    await conn.query(`ALTER TABLE audit_logs MODIFY COLUMN actor_type ENUM('SUPER_ADMIN','ADMIN','PARTNER','SYSTEM','CUSTOMER','system','customer','partner','admin') NOT NULL DEFAULT 'SYSTEM'`).catch(() => {});
+    await addColumnIfMissing(conn, dbName, "audit_logs", "old_values", "JSON DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "audit_logs", "new_values", "JSON DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "audit_logs", "ip_address", "VARCHAR(64) DEFAULT NULL");
+    await addColumnIfMissing(conn, dbName, "audit_logs", "user_agent", "VARCHAR(255) DEFAULT NULL");
 
     console.log("OMAA Partner App 2.0 migration completed successfully.");
   } finally {

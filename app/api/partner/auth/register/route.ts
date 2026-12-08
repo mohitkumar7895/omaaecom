@@ -64,14 +64,15 @@ export async function POST(req: NextRequest) {
 
       const [ins]: any = await conn.query(
         `INSERT INTO partners (
-          partner_code, full_name, mobile, email, profile_photo_url,
+          partner_code, name, full_name, mobile, email, password_hash, profile_photo_url,
           address, city, service_area, base_lat, base_lng, experience_years,
           emergency_contact_name, emergency_contact_phone,
           bank_account_holder, bank_name, bank_branch, bank_account_number, bank_ifsc, cancelled_cheque_url,
           kyc_status, is_active, is_available
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', FALSE, FALSE)`,
+        ) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', FALSE, FALSE)`,
         [
           partnerCode,
+          String(full_name).trim(),
           String(full_name).trim(),
           cleanMobile,
           email || null,
