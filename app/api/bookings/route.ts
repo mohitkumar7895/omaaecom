@@ -6,6 +6,7 @@ import { sendBookingEmail } from "../../../lib/mail";
 
 import { getAuthToken } from "../../../lib/auth";
 import { generateReferralCode } from "../../../lib/rewards";
+import { dispatchLeadWave } from "../../../lib/partner/dispatch";
 
 const JWT_SECRET = process.env.JWT_SECRET || "fallback_secret_for_development_only";
 
@@ -195,20 +196,30 @@ export async function POST(req: Request) {
     const ptsRedeemedNum = Math.max(0, Number(points_redeemed) || 0);
     const refMoneyUsedNum = Math.max(0, Number(referral_money_used) || 0);
 
+    let insertedBookingId: number | null = null;
     try {
-      await pool.query(
-        `INSERT INTO bookings (order_id, type, customer_name, mobile, address, category, services, booking_date, time_slot, total, payment_method, payment_status, working_status, created_at, user_email, amc_coupon_code, referred_by, points_redeemed, referral_money_used)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', 'Pendi', NOW(), ?, ?, ?, ?, ?)`,
-        [orderId, bookingType, name, mobile, address, categoryName, servicesJson, finalBookingDate, finalTimeSlot, total_amount, payment_method === 'online' ? 'cashfree' : 'Cash on Book', user_email, couponCode, effectiveReferredBy || null, ptsRedeemedNum, refMoneyUsedNum]
+      const [insRes]: any = await pool.query(
+        `INSERT INTO bookings (order_id, type, booking_source, category_id, customer_name, mobile, address, category, services, booking_date, time_slot, total, payment_method, payment_status, working_status, job_status, created_at, user_email, amc_coupon_code, referred_by, points_redeemed, referral_money_used)
+         VALUES (?, ?, 'WEBSITE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', 'Pendi', 'NEW', NOW(), ?, ?, ?, ?, ?)`,
+        [orderId, bookingType, cart_items[0]?.category_id || null, name, mobile, address, categoryName, servicesJson, finalBookingDate, finalTimeSlot, total_amount, payment_method === 'online' ? 'cashfree' : 'Cash on Book', user_email, couponCode, effectiveReferredBy || null, ptsRedeemedNum, refMoneyUsedNum]
       );
+      insertedBookingId = Number(insRes?.insertId || 0) || null;
     } catch (insertErr: any) {
       console.warn("Standard insert failed, trying compatible fallback insert:", insertErr?.message);
       // Fallback in case production DB has different columns
-      await pool.query(
+      const [insRes]: any = await pool.query(
         `INSERT INTO bookings (order_id, type, customer_name, mobile, address, category, services, booking_date, time_slot, total, payment_method, payment_status, working_status, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', 'Pendi', NOW())`,
         [orderId, bookingType, name, mobile, address, categoryName, servicesJson, finalBookingDate, finalTimeSlot, total_amount, payment_method === 'online' ? 'cashfree' : 'Cash on Book']
       );
+      insertedBookingId = Number(insRes?.insertId || 0) || null;
+    }
+
+    // Automatically geocode address & dispatch lead wave to eligible OMAA Partners (non-blocking)
+    if (insertedBookingId && bookingType === 'Normal Service') {
+      dispatchLeadWave(insertedBookingId).catch((dispatchErr) => {
+        console.warn("Auto lead dispatch skipped:", dispatchErr?.message || dispatchErr);
+      });
     }
 
     // Debit redeemed points from reward_points_transactions if used

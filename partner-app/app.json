@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "OMAA Partner 2.0",
+    "slug": "omaa-partner-app",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.omaa.partner",
+      "infoPlist": {
+        "NSCameraUsageDescription": "OMAA Partner requires live camera access to verify your identity at customer locations and capture before/after service photos.",
+        "NSLocationWhenInUseUsageDescription": "OMAA Partner uses your GPS location to match nearby service leads and verify arrival at the customer address."
+      }
+    },
+    "android": {
+      "package": "com.omaa.partner",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "POST_NOTIFICATIONS",
+        "VIBRATE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow OMAA Partner to capture live verification selfies and service photos."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow OMAA Partner to verify GPS arrival at customer locations."
+        }
+      ],
+      "expo-notifications"
+    ]
+  }
+}

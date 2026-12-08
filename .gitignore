@@ -41,3 +41,10 @@ yarn-error.log*
 next-env.d.ts
 
 Nelson-dayan/
+
+# Partner App 2.0 dependencies, native build & Gradle scratch cache
+partner-app/node_modules/
+partner-app/android/
+partner-app/.expo/
+partner-app/*.apk
+scratch/
