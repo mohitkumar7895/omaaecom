@@ -11,7 +11,9 @@ import {
   RefreshControl,
   Linking,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { apiRequest } from "../api/client";
+import { OMAA_THEME } from "../theme";
 
 const REJECT_REASONS = [
   "Busy on another job",
@@ -108,6 +110,11 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
 
   return (
     <View style={styles.container}>
+      <View style={styles.headerStrip}>
+        <Text style={styles.headerTitle}>Service Leads</Text>
+        <Text style={styles.headerSub}>Accept incoming jobs before timer expires</Text>
+      </View>
+
       <View style={styles.tabs}>
         {(["new", "accepted", "rejected"] as const).map((t) => (
           <TouchableOpacity
@@ -126,33 +133,53 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
       >
         {leads.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>No {tab} leads</Text>
-            <Text style={styles.emptySub}>Pull down to refresh or ensure you are Online on Home.</Text>
+            <Ionicons name="notifications-off-outline" size={40} color={OMAA_THEME.textMuted} />
+            <Text style={styles.emptyTitle}>No {tab} leads right now</Text>
+            <Text style={styles.emptySub}>Pull down to refresh or stay Online on Home.</Text>
           </View>
         ) : (
           leads.map((item) => (
             <View key={item.dispatch_id} style={styles.card}>
               <View style={styles.rowBetween}>
-                <Text style={styles.orderId}>Order #{item.booking.order_id}</Text>
-                <Text style={styles.badge}>{item.booking.service_category}</Text>
+                <Text style={styles.orderId}>Booking #{item.booking.order_id}</Text>
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{item.booking.service_category}</Text>
+                </View>
               </View>
               <Text style={styles.customer}>{item.booking.customer_name}</Text>
-              <TouchableOpacity onPress={() => openMap(item.booking)}>
-                <Text style={styles.addressLink}>📍 {item.booking.address} (Tap for Map)</Text>
+
+              <TouchableOpacity style={styles.infoRow} onPress={() => openMap(item.booking)}>
+                <Ionicons name="location" size={15} color={OMAA_THEME.primaryBlue} />
+                <Text style={styles.addressLink}>{item.booking.address}</Text>
               </TouchableOpacity>
-              <Text style={styles.meta}>🗓 {item.booking.booking_date} • {item.booking.time_slot}</Text>
+
+              <View style={styles.infoRow}>
+                <Ionicons name="calendar-outline" size={15} color={OMAA_THEME.textSecondary} />
+                <Text style={styles.meta}>{item.booking.booking_date} • {item.booking.time_slot}</Text>
+              </View>
+
               {item.booking.customer_problem ? (
-                <Text style={styles.meta}>🔧 Problem: {item.booking.customer_problem}</Text>
+                <View style={styles.infoRow}>
+                  <Ionicons name="construct-outline" size={15} color={OMAA_THEME.textSecondary} />
+                  <Text style={styles.meta}>Problem: {item.booking.customer_problem}</Text>
+                </View>
               ) : null}
+
               {item.booking.admin_instructions ? (
-                <Text style={styles.adminNote}>Admin Note: {item.booking.admin_instructions}</Text>
+                <View style={styles.adminNote}>
+                  <Text style={styles.adminNoteText}>Admin Note: {item.booking.admin_instructions}</Text>
+                </View>
               ) : null}
-              <Text style={styles.privacyTag}>🔒 Customer phone hidden — Admin handles all calls</Text>
+
+              <View style={styles.privacyRow}>
+                <Ionicons name="lock-closed" size={12} color={OMAA_THEME.textMuted} />
+                <Text style={styles.privacyTag}>Customer mobile hidden — OMAA Admin manages calls</Text>
+              </View>
 
               {tab === "new" && item.seconds_remaining > 0 && (
                 <View style={styles.actionRow}>
                   <TouchableOpacity style={styles.rejectBtn} onPress={() => setRejectTargetId(item.dispatch_id)}>
-                    <Text style={styles.btnText}>Reject</Text>
+                    <Text style={styles.rejectBtnText}>Reject</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.acceptBtn} onPress={() => handleAccept(item.dispatch_id)}>
                     <Text style={styles.btnText}>Accept ({item.seconds_remaining}s)</Text>
@@ -176,6 +203,7 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
                 onPress={() => rejectTargetId && confirmReject(rejectTargetId, r)}
               >
                 <Text style={styles.reasonOptionText}>{r}</Text>
+                <Ionicons name="chevron-forward" size={16} color={OMAA_THEME.textMuted} />
               </TouchableOpacity>
             ))}
             <TouchableOpacity style={styles.cancelReasonBtn} onPress={() => setRejectTargetId(null)}>
@@ -185,12 +213,16 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
         </View>
       </Modal>
 
-      {/* Full-Screen Urban Company Style Incoming Lead Bell Modal */}
+      {/* Full-Screen Incoming Lead Bell Modal (OMAA Blue + Soft Green) */}
       <Modal visible={Boolean(incomingLead)} animationType="slide" transparent={false}>
         <View style={styles.modalScreen}>
-          <Text style={styles.bellTitle}>🔔 INCOMING SERVICE LEAD</Text>
+          <View style={styles.bellBadge}>
+            <Ionicons name="notifications" size={20} color={OMAA_THEME.softGreenDark} />
+            <Text style={styles.bellTitle}>INCOMING SERVICE LEAD</Text>
+          </View>
           <View style={styles.timerCircle}>
             <Text style={styles.timerText}>{countdown}s</Text>
+            <Text style={styles.timerSub}>LEFT</Text>
           </View>
           {incomingLead && (
             <View style={styles.modalCard}>
@@ -209,7 +241,7 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
           )}
           <View style={styles.modalActions}>
             <TouchableOpacity
-              style={[styles.rejectBtn, { paddingVertical: 16 }]}
+              style={[styles.rejectBtn, { paddingVertical: 16, backgroundColor: OMAA_THEME.rose, borderWidth: 0 }]}
               onPress={() => incomingLead && setRejectTargetId(incomingLead.dispatch_id)}
             >
               <Text style={[styles.btnText, { fontSize: 16 }]}>REJECT</Text>
@@ -228,43 +260,60 @@ export default function LeadsScreen({ onLeadAccepted }: { onLeadAccepted: () => 
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
-  tabs: { flexDirection: "row", padding: 12, gap: 8, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderColor: "#E2E8F0" },
-  tabBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center", backgroundColor: "#F1F5F9" },
-  tabBtnActive: { backgroundColor: "#0F172A" },
-  tabText: { fontSize: 12, fontWeight: "700", color: "#475569" },
-  tabTextActive: { color: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: OMAA_THEME.canvas },
+  headerStrip: {
+    backgroundColor: OMAA_THEME.white,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderColor: OMAA_THEME.border,
+  },
+  headerTitle: { fontSize: 20, fontWeight: "900", color: OMAA_THEME.brandBlue },
+  headerSub: { fontSize: 12, color: OMAA_THEME.textSecondary, marginTop: 2 },
+  tabs: { flexDirection: "row", padding: 12, gap: 8, backgroundColor: OMAA_THEME.white, borderBottomWidth: 1, borderColor: OMAA_THEME.border },
+  tabBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center", backgroundColor: OMAA_THEME.surfaceMuted },
+  tabBtnActive: { backgroundColor: OMAA_THEME.brandBlue },
+  tabText: { fontSize: 12, fontWeight: "700", color: OMAA_THEME.textSecondary },
+  tabTextActive: { color: OMAA_THEME.white },
   list: { padding: 14, paddingBottom: 32 },
-  emptyBox: { alignItems: "center", marginTop: 48, paddingHorizontal: 24 },
-  emptyTitle: { fontSize: 16, fontWeight: "800", color: "#334155" },
-  emptySub: { fontSize: 12, color: "#64748B", marginTop: 6, textAlign: "center" },
-  card: { backgroundColor: "#FFFFFF", borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: "#E2E8F0" },
+  emptyBox: { alignItems: "center", marginTop: 56, paddingHorizontal: 24 },
+  emptyTitle: { fontSize: 16, fontWeight: "800", color: OMAA_THEME.textPrimary, marginTop: 12 },
+  emptySub: { fontSize: 12, color: OMAA_THEME.textSecondary, marginTop: 6, textAlign: "center" },
+  card: { backgroundColor: OMAA_THEME.white, borderRadius: 16, padding: 15, marginBottom: 12, borderWidth: 1, borderColor: OMAA_THEME.border },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  orderId: { fontWeight: "800", fontSize: 14, color: "#0F172A" },
-  badge: { backgroundColor: "#EEF2FF", color: "#4338CA", fontWeight: "700", fontSize: 11, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  customer: { fontSize: 15, fontWeight: "700", color: "#1E293B", marginTop: 6 },
-  addressLink: { fontSize: 12, color: "#2563EB", fontWeight: "600", marginTop: 4 },
-  meta: { fontSize: 12, color: "#475569", marginTop: 4 },
-  adminNote: { fontSize: 12, color: "#B45309", backgroundColor: "#FEF3C7", padding: 8, borderRadius: 8, marginTop: 6 },
-  privacyTag: { fontSize: 11, color: "#64748B", marginTop: 8 },
-  actionRow: { flexDirection: "row", gap: 10, marginTop: 12 },
-  acceptBtn: { flex: 1, backgroundColor: "#059669", borderRadius: 10, paddingVertical: 13, alignItems: "center" },
-  rejectBtn: { flex: 1, backgroundColor: "#E11D48", borderRadius: 10, paddingVertical: 13, alignItems: "center" },
-  btnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13 },
-  overlay: { flex: 1, backgroundColor: "rgba(15,23,42,0.7)", justifyContent: "center", padding: 24 },
-  reasonModal: { backgroundColor: "#FFFFFF", borderRadius: 16, padding: 18 },
-  reasonTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A", marginBottom: 12 },
-  reasonOption: { paddingVertical: 13, borderBottomWidth: 1, borderColor: "#F1F5F9" },
-  reasonOptionText: { fontSize: 14, fontWeight: "600", color: "#1E293B" },
+  orderId: { fontWeight: "800", fontSize: 14, color: OMAA_THEME.brandBlue },
+  badge: { backgroundColor: OMAA_THEME.softBlueBg, borderColor: OMAA_THEME.softBlueBorder, borderWidth: 1, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 8 },
+  badgeText: { color: OMAA_THEME.brandBlue, fontWeight: "700", fontSize: 11 },
+  customer: { fontSize: 16, fontWeight: "800", color: OMAA_THEME.textPrimary, marginTop: 8, marginBottom: 4 },
+  infoRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 5 },
+  addressLink: { fontSize: 12, color: OMAA_THEME.primaryBlue, fontWeight: "600", flex: 1 },
+  meta: { fontSize: 12, color: OMAA_THEME.textSecondary, flex: 1 },
+  adminNote: { backgroundColor: OMAA_THEME.amberBg, padding: 9, borderRadius: 8, marginTop: 8 },
+  adminNoteText: { fontSize: 12, color: OMAA_THEME.amber, fontWeight: "700" },
+  privacyRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 10 },
+  privacyTag: { fontSize: 11, color: OMAA_THEME.textMuted, fontWeight: "600" },
+  actionRow: { flexDirection: "row", gap: 10, marginTop: 14 },
+  acceptBtn: { flex: 1.3, backgroundColor: OMAA_THEME.softGreen, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
+  rejectBtn: { flex: 1, backgroundColor: OMAA_THEME.roseBg, borderColor: OMAA_THEME.roseBorder, borderWidth: 1, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
+  rejectBtnText: { color: OMAA_THEME.rose, fontWeight: "800", fontSize: 13 },
+  btnText: { color: OMAA_THEME.white, fontWeight: "800", fontSize: 13 },
+  overlay: { flex: 1, backgroundColor: "rgba(15,23,42,0.65)", justifyContent: "center", padding: 24 },
+  reasonModal: { backgroundColor: OMAA_THEME.white, borderRadius: 18, padding: 18 },
+  reasonTitle: { fontSize: 16, fontWeight: "800", color: OMAA_THEME.textPrimary, marginBottom: 12 },
+  reasonOption: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 14, borderBottomWidth: 1, borderColor: OMAA_THEME.surfaceMuted },
+  reasonOptionText: { fontSize: 14, fontWeight: "600", color: OMAA_THEME.textPrimary },
   cancelReasonBtn: { marginTop: 12, alignItems: "center", paddingVertical: 10 },
-  cancelReasonText: { color: "#64748B", fontWeight: "700" },
-  modalScreen: { flex: 1, backgroundColor: "#0F172A", padding: 24, justifyContent: "center", alignItems: "center" },
-  bellTitle: { color: "#FACC15", fontSize: 20, fontWeight: "900", letterSpacing: 1, marginBottom: 20 },
-  timerCircle: { width: 110, height: 110, borderRadius: 55, borderWidth: 5, borderColor: "#10B981", justifyContent: "center", alignItems: "center", marginBottom: 24 },
-  timerText: { color: "#FFFFFF", fontSize: 30, fontWeight: "900" },
-  modalCard: { width: "100%", backgroundColor: "#1E293B", borderRadius: 16, padding: 18, marginBottom: 24 },
-  modalCategory: { color: "#818CF8", fontWeight: "800", fontSize: 14 },
-  modalOrder: { color: "#FFFFFF", fontWeight: "800", fontSize: 18, marginTop: 4 },
-  modalDetail: { color: "#CBD5E1", fontSize: 13, marginTop: 8 },
+  cancelReasonText: { color: OMAA_THEME.textSecondary, fontWeight: "700" },
+  modalScreen: { flex: 1, backgroundColor: OMAA_THEME.brandBlue, padding: 24, justifyContent: "center", alignItems: "center" },
+  bellBadge: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: OMAA_THEME.softGreenBg, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, marginBottom: 22 },
+  bellTitle: { color: OMAA_THEME.softGreenDark, fontSize: 13, fontWeight: "900", letterSpacing: 0.8 },
+  timerCircle: { width: 116, height: 116, borderRadius: 58, borderWidth: 5, borderColor: OMAA_THEME.softGreen, backgroundColor: "rgba(255,255,255,0.1)", justifyContent: "center", alignItems: "center", marginBottom: 24 },
+  timerText: { color: OMAA_THEME.white, fontSize: 30, fontWeight: "900" },
+  timerSub: { color: "#A7F3D0", fontSize: 10, fontWeight: "800" },
+  modalCard: { width: "100%", backgroundColor: OMAA_THEME.white, borderRadius: 18, padding: 18, marginBottom: 24 },
+  modalCategory: { color: OMAA_THEME.brandBlue, fontWeight: "800", fontSize: 13 },
+  modalOrder: { color: OMAA_THEME.textPrimary, fontWeight: "900", fontSize: 18, marginTop: 4 },
+  modalDetail: { color: OMAA_THEME.textSecondary, fontSize: 13, marginTop: 8 },
   modalActions: { flexDirection: "row", gap: 12, width: "100%" },
 });

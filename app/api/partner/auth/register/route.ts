@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
 import { signPartnerToken } from "@/lib/partner/auth";
 import { writeAuditLog } from "@/lib/partner/audit";
@@ -11,6 +12,7 @@ export async function POST(req: NextRequest) {
       full_name,
       mobile,
       email,
+      password,
       profile_photo_url,
       address,
       city,
@@ -37,6 +39,13 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    if (!password || String(password).length < 6) {
+      return NextResponse.json(
+        { success: false, error: "Please set a password of at least 6 characters." },
+        { status: 400 }
+      );
+    }
+    const passwordHash = await bcrypt.hash(String(password), 10);
 
     const [existing]: any = await pool.query(`SELECT id FROM partners WHERE mobile = ? LIMIT 1`, [
       cleanMobile,
@@ -69,13 +78,14 @@ export async function POST(req: NextRequest) {
           emergency_contact_name, emergency_contact_phone,
           bank_account_holder, bank_name, bank_branch, bank_account_number, bank_ifsc, cancelled_cheque_url,
           kyc_status, is_active, is_available
-        ) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', FALSE, FALSE)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', FALSE, FALSE)`,
         [
           partnerCode,
           String(full_name).trim(),
           String(full_name).trim(),
           cleanMobile,
           email || null,
+          passwordHash,
           profile_photo_url || null,
           String(address).trim(),
           city || null,

@@ -13,9 +13,11 @@ import {
   Platform,
 } from "react-native";
 import * as Location from "expo-location";
+import { Ionicons } from "@expo/vector-icons";
 import { apiRequest } from "../api/client";
 import FormInput from "../components/FormInput";
 import CameraCaptureModal from "../components/CameraCaptureModal";
+import { OMAA_THEME } from "../theme";
 
 const JOB_STEPS = [
   { key: "ARRIVED", label: "Arrive" },
@@ -50,13 +52,11 @@ export default function JobsScreen() {
   const [selectedJobId, setSelectedJobId] = useState<number | null>(null);
   const [detail, setDetail] = useState<any>(null);
 
-  // Camera target: selfie (front only) | before | after | payment
   const [camTarget, setCamTarget] = useState<null | "selfie" | "before" | "after" | "payment">(null);
   const [beforePhotos, setBeforePhotos] = useState<string[]>([]);
   const [afterPhotos, setAfterPhotos] = useState<string[]>([]);
   const [paymentProofUrl, setPaymentProofUrl] = useState<string | null>(null);
 
-  // Form inputs
   const [otpInput, setOtpInput] = useState("");
   const [diagnosisNotes, setDiagnosisNotes] = useState("");
   const [serviceDetails, setServiceDetails] = useState("");
@@ -66,7 +66,6 @@ export default function JobsScreen() {
   const [txnRef, setTxnRef] = useState("");
   const [feedback, setFeedback] = useState("");
 
-  // Central Rate Card Picker for Estimate
   const [rateCard, setRateCard] = useState<any>(null);
   const [rcTab, setRcTab] = useState<"parts" | "services">("parts");
   const [rcSearch, setRcSearch] = useState("");
@@ -113,18 +112,9 @@ export default function JobsScreen() {
     const target = camTarget;
     setCamTarget(null);
 
-    if (target === "before") {
-      setBeforePhotos((prev) => [...prev, dataUri]);
-      return;
-    }
-    if (target === "after") {
-      setAfterPhotos((prev) => [...prev, dataUri]);
-      return;
-    }
-    if (target === "payment") {
-      setPaymentProofUrl(dataUri);
-      return;
-    }
+    if (target === "before") return setBeforePhotos((prev) => [...prev, dataUri]);
+    if (target === "after") return setAfterPhotos((prev) => [...prev, dataUri]);
+    if (target === "payment") return setPaymentProofUrl(dataUri);
 
     if (target === "selfie" && selectedJobId) {
       try {
@@ -234,10 +224,9 @@ export default function JobsScreen() {
     });
   };
 
-  const estimateSubtotal = selectedItems.reduce(
-    (sum, i) => sum + (i.unit_price + i.labour_charge) * i.quantity,
-    0
-  ) + Math.max(0, Number(additionalCharges || 0));
+  const estimateSubtotal =
+    selectedItems.reduce((sum, i) => sum + (i.unit_price + i.labour_charge) * i.quantity, 0) +
+    Math.max(0, Number(additionalCharges || 0));
 
   const handleSubmitEstimate = async () => {
     if (!selectedJobId || selectedItems.length === 0) {
@@ -352,19 +341,15 @@ export default function JobsScreen() {
 
     return (
       <KeyboardAvoidingView
-        style={{ flex: 1, backgroundColor: "#F8FAFC" }}
+        style={{ flex: 1, backgroundColor: OMAA_THEME.canvas }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <ScrollView
-          style={styles.container}
-          contentContainerStyle={styles.list}
-          keyboardShouldPersistTaps="handled"
-        >
+        <ScrollView style={styles.container} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
           <TouchableOpacity onPress={() => { setSelectedJobId(null); setDetail(null); }} style={styles.backBtn}>
-            <Text style={styles.backText}>← Back to My Jobs</Text>
+            <Ionicons name="arrow-back" size={18} color={OMAA_THEME.brandBlue} />
+            <Text style={styles.backText}>Back to My Jobs</Text>
           </TouchableOpacity>
 
-          {/* Visual Job Workflow Stepper */}
           <View style={styles.stepperCard}>
             <View style={styles.stepperRow}>
               {JOB_STEPS.map((s, idx) => {
@@ -384,41 +369,47 @@ export default function JobsScreen() {
 
           <View style={styles.card}>
             <View style={styles.rowBetween}>
-              <Text style={styles.orderId}>Order #{j.order_id}</Text>
-              <Text style={styles.statusPill}>{st}</Text>
+              <Text style={styles.orderId}>Booking #{j.order_id}</Text>
+              <View style={styles.statusPill}>
+                <Text style={styles.statusPillText}>{st}</Text>
+              </View>
             </View>
             <Text style={styles.customer}>{j.customer_name} • {j.service_category}</Text>
             <Text style={styles.meta}>📍 {j.address}</Text>
             <Text style={styles.meta}>🗓 {j.booking_date} • {j.time_slot}</Text>
             {j.customer_problem ? <Text style={styles.meta}>🔧 Problem: {j.customer_problem}</Text> : null}
-            {j.admin_instructions ? <Text style={styles.adminNote}>📌 Admin: {j.admin_instructions}</Text> : null}
-            <Text style={styles.privacyTag}>🔒 Customer phone hidden — Admin handles all calls</Text>
+            {j.admin_instructions ? <Text style={styles.adminNote}>Admin Note: {j.admin_instructions}</Text> : null}
+            <Text style={styles.privacyTag}>🔒 Customer phone hidden — OMAA Admin manages calls</Text>
             <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: "#0284C7", marginTop: 10 }]}
+              style={[styles.primaryBtn, { backgroundColor: OMAA_THEME.primaryBlue, marginTop: 12 }]}
               onPress={() => openMapsNavigation(j.customer_lat, j.customer_lng, j.address)}
             >
-              <Text style={styles.btnText}>🗺 Open Map Navigation</Text>
+              <Ionicons name="navigate" size={16} color={OMAA_THEME.white} />
+              <Text style={styles.btnText}>Open Google Maps Navigation</Text>
             </TouchableOpacity>
           </View>
 
-          {/* STEP 1: LIVE SELFIE + GPS + FACE & LIVENESS */}
           {["ACCEPTED", "ON_THE_WAY", "ARRIVED"].includes(st) && (
             <View style={styles.card}>
-              <Text style={styles.stepTitle}>Step 1: Mandatory Live Selfie & GPS Check-In</Text>
+              <Text style={styles.stepTitle}>Step 1: Live Selfie & GPS Verification</Text>
               <Text style={styles.meta}>
-                Reach within {detail.gps_verification_radius_m}m of customer pin and capture a live front-camera selfie. Gallery uploads are strictly disabled.
+                Arrive within {detail.gps_verification_radius_m}m of customer pin and capture a live selfie. Gallery uploads are disabled.
               </Text>
               <TouchableOpacity style={styles.primaryBtn} onPress={() => setCamTarget("selfie")}>
-                <Text style={styles.btnText}>📷 Capture Live Selfie + Verify GPS</Text>
+                <Ionicons name="camera" size={18} color={OMAA_THEME.white} />
+                <Text style={styles.btnText}>Capture Live Selfie + Verify GPS</Text>
               </TouchableOpacity>
             </View>
           )}
 
-          {/* STEP 2: ADMIN ONE-TIME OTP */}
           {st === "SELFIE_VERIFIED" && (
             <View style={styles.card}>
               <Text style={styles.stepTitle}>Step 2: Admin One-Time OTP Verification</Text>
-              <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: "#0F172A", marginBottom: 14 }]} onPress={handleRequestOtp}>
+              <TouchableOpacity
+                style={[styles.primaryBtn, { backgroundColor: OMAA_THEME.brandBlueDark, marginBottom: 14 }]}
+                onPress={handleRequestOtp}
+              >
+                <Ionicons name="key" size={16} color={OMAA_THEME.white} />
                 <Text style={styles.btnText}>Request OTP from OMAA Admin</Text>
               </TouchableOpacity>
               <FormInput
@@ -430,13 +421,12 @@ export default function JobsScreen() {
                 value={otpInput}
                 onChangeText={(v) => setOtpInput(v.replace(/\D/g, ""))}
               />
-              <TouchableOpacity style={styles.primaryBtn} onPress={handleVerifyOtp}>
+              <TouchableOpacity style={styles.greenBtn} onPress={handleVerifyOtp}>
                 <Text style={styles.btnText}>Verify OTP & Open Job</Text>
               </TouchableOpacity>
             </View>
           )}
 
-          {/* STEP 3 & 4: DIAGNOSIS + CENTRAL RATE CARD ESTIMATE */}
           {["OTP_VERIFIED", "DIAGNOSIS_DONE"].includes(st) && (
             <>
               <View style={styles.card}>
@@ -445,7 +435,7 @@ export default function JobsScreen() {
                   label="Diagnosis Findings"
                   required
                   multiline
-                  placeholder="Describe the appliance fault & root cause..."
+                  placeholder="Describe appliance fault & root cause..."
                   value={diagnosisNotes}
                   onChangeText={setDiagnosisNotes}
                 />
@@ -462,9 +452,8 @@ export default function JobsScreen() {
                   onChangeText={setWorkNotes}
                 />
                 <TouchableOpacity style={styles.docBtn} onPress={() => setCamTarget("before")}>
-                  <Text style={styles.docBtnText}>
-                    📷 Capture Before-Service Photo ({beforePhotos.length} captured)
-                  </Text>
+                  <Ionicons name="camera-outline" size={16} color={OMAA_THEME.brandBlue} />
+                  <Text style={styles.docBtnText}>Capture Before-Service Photo ({beforePhotos.length} added)</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.primaryBtn} onPress={handleSaveDiagnosis}>
                   <Text style={styles.btnText}>Save Diagnosis & Photos</Text>
@@ -472,10 +461,10 @@ export default function JobsScreen() {
               </View>
 
               <View style={styles.card}>
-                <Text style={styles.stepTitle}>Step 4: Estimate (Central Rate Card — Locked Rates)</Text>
+                <Text style={styles.stepTitle}>Step 4: Estimate (Central Rate Card)</Text>
                 <FormInput
                   label="Search Central Rate Card"
-                  placeholder="Search part or service (e.g. Gas, Capacitor, Filter)..."
+                  placeholder="Search part or service..."
                   value={rcSearch}
                   onChangeText={setRcSearch}
                 />
@@ -515,27 +504,16 @@ export default function JobsScreen() {
                 })}
 
                 <View style={{ marginTop: 12 }}>
-                  <FormInput
-                    label="Additional Charges (₹)"
-                    keyboardType="numeric"
-                    placeholder="0"
-                    value={additionalCharges}
-                    onChangeText={setAdditionalCharges}
-                  />
-                  <FormInput
-                    label="Additional Charges Note"
-                    placeholder="e.g. Piping / Visiting adjustment"
-                    value={additionalNote}
-                    onChangeText={setAdditionalNote}
-                  />
+                  <FormInput label="Additional Charges (₹)" keyboardType="numeric" placeholder="0" value={additionalCharges} onChangeText={setAdditionalCharges} />
+                  <FormInput label="Additional Charges Note" placeholder="e.g. Piping / Visiting" value={additionalNote} onChangeText={setAdditionalNote} />
                 </View>
 
                 <View style={styles.totalPreview}>
-                  <Text style={styles.totalLbl}>Estimated Pre-GST Total ({selectedItems.length} items)</Text>
+                  <Text style={styles.totalLbl}>Estimated Total ({selectedItems.length} items)</Text>
                   <Text style={styles.totalVal}>₹{estimateSubtotal.toFixed(2)}</Text>
                 </View>
 
-                <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: "#059669" }]} onPress={handleSubmitEstimate}>
+                <TouchableOpacity style={styles.greenBtn} onPress={handleSubmitEstimate}>
                   <Text style={styles.btnText}>Send Estimate for Customer Approval</Text>
                 </TouchableOpacity>
               </View>
@@ -546,15 +524,15 @@ export default function JobsScreen() {
             <View style={styles.card}>
               <Text style={styles.stepTitle}>⏳ Waiting for Customer Approval</Text>
               <Text style={styles.meta}>
-                Estimate Total: ₹{Number(detail.estimate?.total_amount || 0).toFixed(2)}. Super Admin is confirming with the customer. Work Start unlocks right after approval.
+                Estimate Total: ₹{Number(detail.estimate?.total_amount || 0).toFixed(2)}. Super Admin is confirming with the customer.
               </Text>
             </View>
           )}
 
           {st === "ESTIMATE_APPROVED" && (
             <View style={styles.card}>
-              <Text style={styles.stepTitle}>✅ Estimate Approved! Ready to Start</Text>
-              <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: "#059669" }]} onPress={handleStartWork}>
+              <Text style={styles.stepTitle}>✅ Estimate Approved — Ready to Start</Text>
+              <TouchableOpacity style={styles.greenBtn} onPress={handleStartWork}>
                 <Text style={styles.btnText}>Start Service Work</Text>
               </TouchableOpacity>
             </View>
@@ -564,9 +542,8 @@ export default function JobsScreen() {
             <View style={styles.card}>
               <Text style={styles.stepTitle}>🔧 Work In Progress — Complete Job</Text>
               <TouchableOpacity style={styles.docBtn} onPress={() => setCamTarget("after")}>
-                <Text style={styles.docBtnText}>
-                  📷 Capture After-Service Photo ({afterPhotos.length} captured) *
-                </Text>
+                <Ionicons name="camera-outline" size={16} color={OMAA_THEME.brandBlue} />
+                <Text style={styles.docBtnText}>Capture After-Service Photo ({afterPhotos.length} added) *</Text>
               </TouchableOpacity>
               <FormInput
                 label="Work Completion Notes"
@@ -576,7 +553,7 @@ export default function JobsScreen() {
                 value={completionNotes}
                 onChangeText={setCompletionNotes}
               />
-              <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: "#4F46E5" }]} onPress={handleCompleteWork}>
+              <TouchableOpacity style={styles.greenBtn} onPress={handleCompleteWork}>
                 <Text style={styles.btnText}>Complete Work & Generate Invoice</Text>
               </TouchableOpacity>
             </View>
@@ -584,30 +561,20 @@ export default function JobsScreen() {
 
           {st === "WORK_COMPLETED" && (
             <View style={styles.card}>
-              <Text style={styles.stepTitle}>💳 Collect Customer Payment (₹{Number(detail.invoice?.total_amount || 0).toFixed(2)})</Text>
+              <Text style={styles.stepTitle}>💳 Collect Payment (₹{Number(detail.invoice?.total_amount || 0).toFixed(2)})</Text>
               <View style={styles.tabs}>
                 {(["CASH", "UPI", "BANK_TRANSFER"] as const).map((m) => (
-                  <TouchableOpacity
-                    key={m}
-                    style={[styles.tabBtn, paymentMode === m && styles.tabBtnActive]}
-                    onPress={() => setPaymentMode(m)}
-                  >
+                  <TouchableOpacity key={m} style={[styles.tabBtn, paymentMode === m && styles.tabBtnActive]} onPress={() => setPaymentMode(m)}>
                     <Text style={[styles.tabText, paymentMode === m && styles.tabTextActive]}>{m.replace("_", " ")}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
-              <FormInput
-                label="UPI / Bank Transaction Reference"
-                placeholder="Enter UTR / Transaction ID (if UPI or Bank)"
-                value={txnRef}
-                onChangeText={setTxnRef}
-              />
+              <FormInput label="Transaction Reference (Optional)" placeholder="UTR / UPI Reference ID" value={txnRef} onChangeText={setTxnRef} />
               <TouchableOpacity style={styles.docBtn} onPress={() => setCamTarget("payment")}>
-                <Text style={styles.docBtnText}>
-                  {paymentProofUrl ? "✓ Payment Screenshot/Receipt Captured" : "📷 Capture Payment Proof (Optional)"}
-                </Text>
+                <Ionicons name="receipt-outline" size={16} color={OMAA_THEME.brandBlue} />
+                <Text style={styles.docBtnText}>{paymentProofUrl ? "Payment Proof Captured" : "Capture Payment Proof (Optional)"}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: "#059669" }]} onPress={handleRecordPayment}>
+              <TouchableOpacity style={styles.greenBtn} onPress={handleRecordPayment}>
                 <Text style={styles.btnText}>Submit Payment Details</Text>
               </TouchableOpacity>
             </View>
@@ -615,24 +582,20 @@ export default function JobsScreen() {
 
           {["PAYMENT_RECORDED", "CLOSED"].includes(st) && (
             <View style={styles.card}>
-              <Text style={styles.stepTitle}>⭐ OMAA Company Official Google Review QR</Text>
+              <Text style={styles.stepTitle}>⭐ OMAA Official Google Review QR</Text>
               <Text style={styles.meta}>Ask the customer to scan this QR to review OMAA Company on Google.</Text>
               {detail.review_qr?.qr_url ? (
                 <Image source={{ uri: detail.review_qr.qr_url }} style={{ width: 210, height: 210, alignSelf: "center", marginVertical: 12 }} />
               ) : (
                 <View style={styles.qrPlaceholder}>
-                  <Text style={{ fontWeight: "800", color: "#0F172A" }}>OMAA OFFICIAL GOOGLE REVIEW QR</Text>
-                  <Text style={{ fontSize: 11, color: "#475569", marginTop: 4 }}>{detail.review_qr?.page_url || "Configure QR in Super Admin Settings"}</Text>
+                  <Ionicons name="qr-code" size={48} color={OMAA_THEME.brandBlue} />
+                  <Text style={{ fontWeight: "800", color: OMAA_THEME.textPrimary, marginTop: 8 }}>OMAA GOOGLE REVIEW QR</Text>
+                  <Text style={{ fontSize: 11, color: OMAA_THEME.textSecondary, marginTop: 4 }}>{detail.review_qr?.page_url || "Configure QR in Super Admin Settings"}</Text>
                 </View>
               )}
               {st !== "CLOSED" && (
                 <>
-                  <FormInput
-                    label="Customer Feedback Note (Optional)"
-                    placeholder="Customer experience note..."
-                    value={feedback}
-                    onChangeText={setFeedback}
-                  />
+                  <FormInput label="Customer Feedback (Optional)" placeholder="Customer experience note..." value={feedback} onChangeText={setFeedback} />
                   <TouchableOpacity style={styles.primaryBtn} onPress={handleLogReview}>
                     <Text style={styles.btnText}>Finish & Close Job</Text>
                   </TouchableOpacity>
@@ -653,11 +616,7 @@ export default function JobsScreen() {
               ? "After-Service Photo"
               : "Payment Proof Photo"
           }
-          subtitle={
-            camTarget === "selfie"
-              ? "Front camera only • Look directly at camera for liveness check"
-              : "Capture clear photo of appliance / receipt"
-          }
+          subtitle={camTarget === "selfie" ? "Front camera only • Look directly at camera" : "Capture clear photo"}
           facing={camTarget === "selfie" ? "front" : "back"}
           onCapture={handleCameraCaptured}
           onClose={() => setCamTarget(null)}
@@ -668,13 +627,14 @@ export default function JobsScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={styles.headerStrip}>
+        <Text style={styles.headerTitle}>My Service Jobs</Text>
+        <Text style={styles.headerSub}>Track active, completed & past jobs</Text>
+      </View>
+
       <View style={styles.tabs}>
         {(["pending", "completed", "cancelled", "my"] as const).map((t) => (
-          <TouchableOpacity
-            key={t}
-            style={[styles.tabBtn, tab === t && styles.tabBtnActive]}
-            onPress={() => setTab(t)}
-          >
+          <TouchableOpacity key={t} style={[styles.tabBtn, tab === t && styles.tabBtnActive]} onPress={() => setTab(t)}>
             <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
               {t === "my" ? "ALL" : t.toUpperCase()}
             </Text>
@@ -682,12 +642,10 @@ export default function JobsScreen() {
         ))}
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadJobs} />}
-      >
+      <ScrollView contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadJobs} />}>
         {jobs.length === 0 ? (
           <View style={styles.emptyBox}>
+            <Ionicons name="briefcase-outline" size={40} color={OMAA_THEME.textMuted} />
             <Text style={styles.emptyTitle}>No {tab} jobs found</Text>
             <Text style={styles.emptySub}>Accepted leads appear here immediately.</Text>
           </View>
@@ -695,13 +653,15 @@ export default function JobsScreen() {
           jobs.map((j) => (
             <TouchableOpacity key={j.booking_id} style={styles.card} onPress={() => loadDetail(j.booking_id)}>
               <View style={styles.rowBetween}>
-                <Text style={styles.orderId}>Order #{j.order_id}</Text>
-                <Text style={styles.statusPill}>{j.job_status}</Text>
+                <Text style={styles.orderId}>Booking #{j.order_id}</Text>
+                <View style={styles.statusPill}>
+                  <Text style={styles.statusPillText}>{j.job_status}</Text>
+                </View>
               </View>
               <Text style={styles.customer}>{j.customer_name} • {j.service_category}</Text>
               <Text style={styles.meta}>📍 {j.address}</Text>
               <Text style={styles.meta}>🗓 {j.booking_date} • {j.time_slot}</Text>
-              <Text style={styles.tapPrompt}>Tap to open job workflow →</Text>
+              <Text style={styles.tapPrompt}>Open Job Workflow →</Text>
             </TouchableOpacity>
           ))
         )}
@@ -711,50 +671,55 @@ export default function JobsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
-  tabs: { flexDirection: "row", padding: 10, gap: 6, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderColor: "#E2E8F0" },
-  tabBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center", backgroundColor: "#F1F5F9" },
-  tabBtnActive: { backgroundColor: "#0F172A" },
-  tabText: { fontSize: 11, fontWeight: "700", color: "#475569" },
-  tabTextActive: { color: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: OMAA_THEME.canvas },
+  headerStrip: { backgroundColor: OMAA_THEME.white, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, borderBottomWidth: 1, borderColor: OMAA_THEME.border },
+  headerTitle: { fontSize: 20, fontWeight: "900", color: OMAA_THEME.brandBlue },
+  headerSub: { fontSize: 12, color: OMAA_THEME.textSecondary, marginTop: 2 },
+  tabs: { flexDirection: "row", padding: 10, gap: 6, backgroundColor: OMAA_THEME.white, borderBottomWidth: 1, borderColor: OMAA_THEME.border },
+  tabBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center", backgroundColor: OMAA_THEME.surfaceMuted },
+  tabBtnActive: { backgroundColor: OMAA_THEME.brandBlue },
+  tabText: { fontSize: 11, fontWeight: "700", color: OMAA_THEME.textSecondary },
+  tabTextActive: { color: OMAA_THEME.white },
   list: { padding: 14, paddingBottom: 40 },
-  emptyBox: { alignItems: "center", marginTop: 48 },
-  emptyTitle: { fontSize: 16, fontWeight: "800", color: "#334155" },
-  emptySub: { fontSize: 12, color: "#64748B", marginTop: 6 },
-  card: { backgroundColor: "#FFFFFF", borderRadius: 14, padding: 15, marginBottom: 12, borderWidth: 1, borderColor: "#E2E8F0" },
-  stepperCard: { backgroundColor: "#0F172A", borderRadius: 14, padding: 12, marginBottom: 12 },
+  emptyBox: { alignItems: "center", marginTop: 56 },
+  emptyTitle: { fontSize: 16, fontWeight: "800", color: OMAA_THEME.textPrimary, marginTop: 12 },
+  emptySub: { fontSize: 12, color: OMAA_THEME.textSecondary, marginTop: 6 },
+  card: { backgroundColor: OMAA_THEME.white, borderRadius: 16, padding: 15, marginBottom: 12, borderWidth: 1, borderColor: OMAA_THEME.border },
+  stepperCard: { backgroundColor: OMAA_THEME.brandBlue, borderRadius: 16, padding: 14, marginBottom: 12 },
   stepperRow: { flexDirection: "row", justifyContent: "space-between" },
   stepItem: { alignItems: "center", flex: 1 },
-  stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: "#334155", justifyContent: "center", alignItems: "center" },
-  stepDotDone: { backgroundColor: "#10B981" },
-  stepDotCurr: { backgroundColor: "#4F46E5", borderWidth: 2, borderColor: "#A5B4FC" },
-  stepNum: { color: "#FFFFFF", fontSize: 10, fontWeight: "900" },
-  stepLbl: { color: "#CBD5E1", fontSize: 9, fontWeight: "700", marginTop: 4 },
+  stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.22)", justifyContent: "center", alignItems: "center" },
+  stepDotDone: { backgroundColor: OMAA_THEME.softGreen },
+  stepDotCurr: { backgroundColor: OMAA_THEME.white, borderWidth: 2, borderColor: OMAA_THEME.softGreen },
+  stepNum: { color: OMAA_THEME.white, fontSize: 10, fontWeight: "900" },
+  stepLbl: { color: "#E0E7FF", fontSize: 9, fontWeight: "700", marginTop: 4 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  orderId: { fontWeight: "800", fontSize: 14, color: "#0F172A" },
-  statusPill: { fontSize: 11, fontWeight: "800", color: "#4338CA", backgroundColor: "#EEF2FF", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  customer: { fontSize: 15, fontWeight: "700", color: "#1E293B", marginTop: 6 },
-  meta: { fontSize: 12, color: "#475569", marginTop: 4 },
-  adminNote: { fontSize: 12, color: "#B45309", backgroundColor: "#FEF3C7", padding: 8, borderRadius: 8, marginTop: 6 },
-  privacyTag: { fontSize: 11, color: "#64748B", marginTop: 8 },
-  tapPrompt: { fontSize: 12, color: "#4F46E5", fontWeight: "700", marginTop: 8 },
-  backBtn: { marginBottom: 10 },
-  backText: { fontWeight: "800", color: "#4F46E5", fontSize: 14 },
-  stepTitle: { fontSize: 15, fontWeight: "800", color: "#0F172A", marginBottom: 10 },
-  primaryBtn: { backgroundColor: "#4F46E5", borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 6 },
-  btnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 },
-  docBtn: { backgroundColor: "#EEF2FF", borderWidth: 1.5, borderColor: "#818CF8", borderStyle: "dashed", borderRadius: 12, padding: 13, marginBottom: 12, alignItems: "center" },
-  docBtnText: { color: "#3730A3", fontWeight: "800", fontSize: 12 },
-  rcRow: { flexDirection: "row", alignItems: "center", padding: 10, borderRadius: 10, borderWidth: 1, borderColor: "#E2E8F0", marginTop: 6 },
-  rcRowPicked: { backgroundColor: "#EEF2FF", borderColor: "#4F46E5" },
-  rcName: { fontSize: 12, fontWeight: "800", color: "#0F172A" },
-  rcSub: { fontSize: 11, color: "#64748B", marginTop: 2 },
+  orderId: { fontWeight: "800", fontSize: 14, color: OMAA_THEME.brandBlue },
+  statusPill: { backgroundColor: OMAA_THEME.softBlueBg, borderColor: OMAA_THEME.softBlueBorder, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  statusPillText: { fontSize: 10, fontWeight: "800", color: OMAA_THEME.brandBlue },
+  customer: { fontSize: 15, fontWeight: "800", color: OMAA_THEME.textPrimary, marginTop: 8 },
+  meta: { fontSize: 12, color: OMAA_THEME.textSecondary, marginTop: 4 },
+  adminNote: { fontSize: 12, color: OMAA_THEME.amber, backgroundColor: OMAA_THEME.amberBg, padding: 8, borderRadius: 8, marginTop: 6, fontWeight: "600" },
+  privacyTag: { fontSize: 11, color: OMAA_THEME.textMuted, marginTop: 8 },
+  tapPrompt: { fontSize: 12, color: OMAA_THEME.softGreenDark, fontWeight: "800", marginTop: 10 },
+  backBtn: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 },
+  backText: { fontWeight: "800", color: OMAA_THEME.brandBlue, fontSize: 14 },
+  stepTitle: { fontSize: 15, fontWeight: "800", color: OMAA_THEME.brandBlue, marginBottom: 10 },
+  primaryBtn: { flexDirection: "row", gap: 8, justifyContent: "center", backgroundColor: OMAA_THEME.brandBlue, borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 6 },
+  greenBtn: { flexDirection: "row", gap: 8, justifyContent: "center", backgroundColor: OMAA_THEME.softGreen, borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 6 },
+  btnText: { color: OMAA_THEME.white, fontWeight: "800", fontSize: 14 },
+  docBtn: { flexDirection: "row", gap: 8, justifyContent: "center", backgroundColor: OMAA_THEME.softBlueBg, borderWidth: 1.5, borderColor: OMAA_THEME.softBlueBorder, borderStyle: "dashed", borderRadius: 12, padding: 13, marginBottom: 12, alignItems: "center" },
+  docBtnText: { color: OMAA_THEME.brandBlue, fontWeight: "800", fontSize: 12 },
+  rcRow: { flexDirection: "row", alignItems: "center", padding: 10, borderRadius: 10, borderWidth: 1, borderColor: OMAA_THEME.border, marginTop: 6 },
+  rcRowPicked: { backgroundColor: OMAA_THEME.softGreenBg, borderColor: OMAA_THEME.softGreen },
+  rcName: { fontSize: 12, fontWeight: "800", color: OMAA_THEME.textPrimary },
+  rcSub: { fontSize: 11, color: OMAA_THEME.textSecondary, marginTop: 2 },
   qtyWrap: { flexDirection: "row", alignItems: "center", gap: 8 },
-  qtyBtn: { width: 30, height: 30, borderRadius: 8, backgroundColor: "#0F172A", justifyContent: "center", alignItems: "center" },
-  qtyBtnTxt: { color: "#FFFFFF", fontWeight: "900", fontSize: 16 },
-  qtyVal: { fontSize: 14, fontWeight: "800", color: "#0F172A", minWidth: 18, textAlign: "center" },
-  totalPreview: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: "#F1F5F9", padding: 12, borderRadius: 10, marginBottom: 10 },
-  totalLbl: { fontSize: 12, fontWeight: "700", color: "#334155" },
-  totalVal: { fontSize: 17, fontWeight: "900", color: "#0F172A" },
-  qrPlaceholder: { borderWidth: 2, borderStyle: "dashed", borderColor: "#94A3B8", borderRadius: 12, padding: 24, alignItems: "center", marginVertical: 12 },
+  qtyBtn: { width: 30, height: 30, borderRadius: 8, backgroundColor: OMAA_THEME.brandBlue, justifyContent: "center", alignItems: "center" },
+  qtyBtnTxt: { color: OMAA_THEME.white, fontWeight: "900", fontSize: 16 },
+  qtyVal: { fontSize: 14, fontWeight: "800", color: OMAA_THEME.textPrimary, minWidth: 18, textAlign: "center" },
+  totalPreview: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: OMAA_THEME.softGreenBg, borderColor: OMAA_THEME.softGreenBorder, borderWidth: 1, padding: 12, borderRadius: 12, marginBottom: 10 },
+  totalLbl: { fontSize: 12, fontWeight: "700", color: OMAA_THEME.softGreenDark },
+  totalVal: { fontSize: 17, fontWeight: "900", color: OMAA_THEME.softGreenDark },
+  qrPlaceholder: { borderWidth: 2, borderStyle: "dashed", borderColor: OMAA_THEME.softBlueBorder, borderRadius: 14, padding: 24, alignItems: "center", marginVertical: 12, backgroundColor: OMAA_THEME.softBlueBg },
 });

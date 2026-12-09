@@ -3,6 +3,7 @@
  * so you can immediately log in to OMAA Partner App 2.0 and test every screen.
  */
 const mysql = require("mysql2/promise");
+const bcrypt = require("bcryptjs");
 require("dotenv").config();
 
 async function main() {
@@ -17,6 +18,7 @@ async function main() {
 
   try {
     const mobile = "9876543210";
+    const passwordHash = await bcrypt.hash("123456", 10);
     const [existing] = await conn.query(`SELECT id FROM partners WHERE mobile = ? LIMIT 1`, [mobile]);
     let partnerId;
 
@@ -25,6 +27,8 @@ async function main() {
       await conn.query(
         `UPDATE partners
          SET full_name = 'OMAA Test Partner',
+             email = 'testpartner@omaacompany.com',
+             password_hash = ?,
              kyc_status = 'APPROVED',
              is_active = 1,
              is_available = 1,
@@ -33,7 +37,7 @@ async function main() {
              total_ratings = 18,
              verified_at = NOW()
          WHERE id = ?`,
-        [partnerId]
+        [passwordHash, partnerId]
       );
       console.log(`Updated existing Test Partner #${partnerId}`);
     } else {
@@ -45,13 +49,13 @@ async function main() {
           bank_account_holder, bank_name, bank_branch, bank_account_number, bank_ifsc,
           kyc_status, is_active, is_available, max_daily_jobs, wallet_balance, rating_avg, total_ratings, verified_at
         ) VALUES (
-          'OMAA-P-TEST01', 'OMAA Test Partner', 'OMAA Test Partner', ?, 'testpartner@omaacompany.com', '', 'https://omaacompany.com/favicon.ico',
+          'OMAA-P-TEST01', 'OMAA Test Partner', 'OMAA Test Partner', ?, 'testpartner@omaacompany.com', ?, 'https://omaacompany.com/favicon.ico',
           'Sector 62, Noida, UP', 'Noida', 'Noida, Indirapuram, Delhi NCR', 28.6279, 77.3649, 25.00, '5-10 Years',
           'OMAA Support Desk', '9999999999',
           'OMAA Test Partner', 'State Bank of India', 'Noida Sector 62', '123456789012', 'SBIN0001234',
           'APPROVED', 1, 1, 8, 2500.00, 4.90, 18, NOW()
         )`,
-        [mobile]
+        [mobile, passwordHash]
       );
       partnerId = ins.insertId;
       console.log(`Created Test Partner #${partnerId}`);

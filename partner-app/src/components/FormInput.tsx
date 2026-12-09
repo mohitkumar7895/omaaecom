@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { View, Text, TextInput, StyleSheet, TextInputProps } from "react-native";
+import { OMAA_THEME } from "../theme";
 
 interface FormInputProps extends TextInputProps {
   label: string;
@@ -28,8 +29,8 @@ export default function FormInput({
       <TextInput
         {...rest}
         multiline={multiline}
-        placeholderTextColor="#94A3B8"
-        selectionColor="#4F46E5"
+        placeholderTextColor={OMAA_THEME.textMuted}
+        selectionColor={OMAA_THEME.brandBlue}
         onFocus={(e) => {
           setFocused(true);
           rest.onFocus?.(e);
@@ -60,21 +61,21 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#1E293B",
+    color: OMAA_THEME.textPrimary,
     marginBottom: 6,
     letterSpacing: 0.2,
   },
-  req: { color: "#E11D48" },
+  req: { color: OMAA_THEME.rose },
   input: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: OMAA_THEME.canvas,
     borderWidth: 1.5,
-    borderColor: "#CBD5E1",
+    borderColor: OMAA_THEME.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
     fontWeight: "500",
-    color: "#0F172A",
+    color: OMAA_THEME.textPrimary,
     minHeight: 48,
   },
   multiline: {
@@ -83,13 +84,13 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   inputFocused: {
-    borderColor: "#4F46E5",
-    backgroundColor: "#FFFFFF",
+    borderColor: OMAA_THEME.brandBlue,
+    backgroundColor: OMAA_THEME.white,
   },
   inputError: {
-    borderColor: "#E11D48",
-    backgroundColor: "#FFF1F2",
+    borderColor: OMAA_THEME.rose,
+    backgroundColor: OMAA_THEME.roseBg,
   },
-  helperText: { fontSize: 11, color: "#64748B", marginTop: 4 },
-  errorText: { fontSize: 11, color: "#E11D48", fontWeight: "600", marginTop: 4 },
+  helperText: { fontSize: 11, color: OMAA_THEME.textSecondary, marginTop: 4 },
+  errorText: { fontSize: 11, color: OMAA_THEME.rose, fontWeight: "600", marginTop: 4 },
 });
