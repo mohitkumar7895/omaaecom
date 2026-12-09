@@ -33,9 +33,18 @@ export async function POST(req: NextRequest) {
     } = body;
 
     const cleanMobile = String(mobile || "").replace(/\D/g, "").slice(-10);
-    if (!full_name || cleanMobile.length !== 10 || !address) {
+    const resolvedAddress = String(address || service_area || city || "Not specified").trim();
+    const resolvedArea = String(service_area || address || city || "").trim();
+
+    if (!full_name || cleanMobile.length !== 10) {
       return NextResponse.json(
-        { success: false, error: "Full name, valid 10-digit mobile number, and address are required." },
+        { success: false, error: "Full name and valid 10-digit mobile number are required." },
+        { status: 400 }
+      );
+    }
+    if (!resolvedArea) {
+      return NextResponse.json(
+        { success: false, error: "Please enter your City / Service Area." },
         { status: 400 }
       );
     }
@@ -60,7 +69,7 @@ export async function POST(req: NextRequest) {
     let lat = Number.isFinite(Number(base_lat)) && base_lat !== null && base_lat !== "" ? Number(base_lat) : null;
     let lng = Number.isFinite(Number(base_lng)) && base_lng !== null && base_lng !== "" ? Number(base_lng) : null;
     if (lat === null || lng === null) {
-      const geo = await geocodeAddress(`${address} ${service_area || ""} ${city || ""}`.trim());
+      const geo = await geocodeAddress(`${resolvedAddress} ${city || ""}`.trim());
       lat = geo.lat;
       lng = geo.lng;
     }
@@ -87,9 +96,9 @@ export async function POST(req: NextRequest) {
           email || null,
           passwordHash,
           profile_photo_url || null,
-          String(address).trim(),
+          resolvedAddress,
           city || null,
-          service_area || null,
+          resolvedArea || null,
           lat,
           lng,
           experience_years || null,

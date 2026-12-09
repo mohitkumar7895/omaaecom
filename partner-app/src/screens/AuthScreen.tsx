@@ -15,7 +15,6 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { apiRequest, setPartnerToken } from "../api/client";
 import FormInput from "../components/FormInput";
-import CameraCaptureModal from "../components/CameraCaptureModal";
 import { OMAA_THEME } from "../theme";
 
 const FALLBACK_CATEGORIES = [
@@ -41,34 +40,17 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
-  // Registration Categories & Camera
+  // Minimal Quick Registration state
   const [categories, setCategories] = useState<any[]>(FALLBACK_CATEGORIES);
   const [selectedCatIds, setSelectedCatIds] = useState<number[]>([1]);
-  const [cameraTarget, setCameraTarget] = useState<null | "profile" | "aadhaar" | "pan" | "cheque">(null);
   const [showRegPassword, setShowRegPassword] = useState(false);
 
   const [reg, setReg] = useState({
     full_name: "",
     mobile: "",
-    email: "",
     password: "",
-    profile_photo_url: "",
-    address: "",
-    city: "Delhi NCR",
     service_area: "",
     experience_years: "3-5 Years",
-    aadhaar_number: "",
-    aadhaar_photo_url: "",
-    pan_number: "",
-    pan_photo_url: "",
-    bank_account_holder: "",
-    bank_name: "",
-    bank_branch: "",
-    bank_account_number: "",
-    bank_ifsc: "",
-    cancelled_cheque_url: "",
-    emergency_contact_name: "",
-    emergency_contact_phone: "",
   });
 
   useEffect(() => {
@@ -124,60 +106,35 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
   const handleRegister = async () => {
     setErrorBanner(null);
     const cleanMobile = reg.mobile.replace(/\D/g, "");
-    const cleanEmergency = reg.emergency_contact_phone.replace(/\D/g, "");
 
     if (!reg.full_name.trim()) return setErrorBanner("Full Name is required.");
     if (cleanMobile.length !== 10) return setErrorBanner("Valid 10-digit Mobile Number is required.");
     if (!reg.password || reg.password.length < 6) {
       return setErrorBanner("Please create a password of at least 6 characters.");
     }
-    if (!reg.address.trim()) return setErrorBanner("Complete Address is required.");
+    if (!reg.service_area.trim()) return setErrorBanner("Please enter your City / Service Area.");
     if (selectedCatIds.length === 0) return setErrorBanner("Select at least one Service Category.");
-    if (!reg.service_area.trim()) return setErrorBanner("Service Area is required.");
-    if (!reg.aadhaar_number.trim() && !reg.pan_number.trim()) {
-      return setErrorBanner("Enter Aadhaar or PAN number for KYC verification.");
-    }
-    if (!reg.bank_account_number.trim() || !reg.bank_ifsc.trim()) {
-      return setErrorBanner("Bank Account Number and IFSC Code are required.");
-    }
-    if (cleanEmergency.length !== 10) {
-      return setErrorBanner("Valid 10-digit Emergency Contact mobile is required.");
-    }
 
     setLoading(true);
     try {
-      const docs = [];
-      if (reg.aadhaar_number.trim()) {
-        docs.push({
-          doc_type: "AADHAAR_FRONT",
-          doc_number: reg.aadhaar_number.trim(),
-          file_url: reg.aadhaar_photo_url || `pending://aadhaar-${cleanMobile}`,
-        });
-      }
-      if (reg.pan_number.trim()) {
-        docs.push({
-          doc_type: "PAN",
-          doc_number: reg.pan_number.trim().toUpperCase(),
-          file_url: reg.pan_photo_url || `pending://pan-${cleanMobile}`,
-        });
-      }
-
       const res = await apiRequest("/partner/auth/register", {
         method: "POST",
         auth: false,
         body: {
-          ...reg,
+          full_name: reg.full_name.trim(),
           mobile: cleanMobile,
-          emergency_contact_phone: cleanEmergency,
-          bank_ifsc: reg.bank_ifsc.trim().toUpperCase(),
-          profile_photo_url: reg.profile_photo_url || null,
-          cancelled_cheque_url: reg.cancelled_cheque_url || null,
+          password: reg.password,
+          service_area: reg.service_area.trim(),
+          address: reg.service_area.trim(),
+          experience_years: reg.experience_years,
           service_category_ids: selectedCatIds,
-          documents: docs,
         },
       });
       await setPartnerToken(res.token);
-      Alert.alert("Registration Submitted", res.message);
+      Alert.alert(
+        "Registration Submitted!",
+        "Our OMAA team will call you shortly for verification and account activation."
+      );
       onAuthenticated(res.partner);
     } catch (e: any) {
       setErrorBanner(e.message || "Registration failed.");
@@ -186,15 +143,7 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
     }
   };
 
-  const handlePhotoCaptured = (dataUri: string) => {
-    if (cameraTarget === "profile") setReg((p) => ({ ...p, profile_photo_url: dataUri }));
-    if (cameraTarget === "aadhaar") setReg((p) => ({ ...p, aadhaar_photo_url: dataUri }));
-    if (cameraTarget === "pan") setReg((p) => ({ ...p, pan_photo_url: dataUri }));
-    if (cameraTarget === "cheque") setReg((p) => ({ ...p, cancelled_cheque_url: dataUri }));
-    setCameraTarget(null);
-  };
-
-  // SCREEN 1: WELCOME / ONBOARDING (Matches uploaded Image 1 Screen 1)
+  // SCREEN 1: WELCOME / ONBOARDING
   if (step === "welcome") {
     return (
       <View style={styles.welcomeRoot}>
@@ -208,13 +157,13 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
           </View>
 
           <Text style={styles.welcomeTitle}>Become a Service{"\n"}Partner with OMAA</Text>
-          <Text style={styles.welcomeSub}>Join Delhi NCR&apos;s trusted home appliance service network</Text>
+          <Text style={styles.welcomeSub}>Quick registration — our team will call you to verify & activate</Text>
 
           <View style={styles.benefitsWrap}>
             {[
               { icon: "calendar-outline" as const, title: "Receive Instant Service Leads", sub: "Automatic nearby bookings directly on phone" },
               { icon: "cash-outline" as const, title: "Track Your Earnings & Wallet", sub: "Transparent rate card, invoices & ledger" },
-              { icon: "shield-checkmark-outline" as const, title: "Secure & Trusted Platform", sub: "Verified customers & guaranteed warranty support" },
+              { icon: "shield-checkmark-outline" as const, title: "Secure & Trusted Platform", sub: "Company verification call & full partner support" },
             ].map((b, idx) => (
               <View key={idx} style={styles.benefitCard}>
                 <View style={styles.benefitIconBox}>
@@ -261,7 +210,6 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Back + OMAA Logo Header */}
         <View style={styles.navHeader}>
           <TouchableOpacity style={styles.backIconBtn} onPress={() => { setStep("welcome"); setErrorBanner(null); }}>
             <Ionicons name="arrow-back" size={22} color={OMAA_THEME.textPrimary} />
@@ -282,13 +230,12 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
           </View>
         ) : null}
 
-        {/* SCREEN 2: MOBILE / EMAIL + PASSWORD LOGIN (NO OTP!) */}
+        {/* SCREEN 2: MOBILE / EMAIL + PASSWORD LOGIN */}
         {step === "login" ? (
           <View style={styles.card}>
             <Text style={styles.cardHeading}>Partner Login</Text>
             <Text style={styles.cardSub}>Sign in to your OMAA Partner account</Text>
 
-            {/* Mobile | Email Segmented Toggle */}
             <View style={styles.methodToggle}>
               <TouchableOpacity
                 style={[styles.methodBtn, loginMethod === "mobile" && styles.methodBtnActive]}
@@ -377,10 +324,7 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
             </View>
 
             <View style={styles.rememberRow}>
-              <TouchableOpacity
-                style={styles.checkWrap}
-                onPress={() => setRememberMe((r) => !r)}
-              >
+              <TouchableOpacity style={styles.checkWrap} onPress={() => setRememberMe((r) => !r)}>
                 <Ionicons
                   name={rememberMe ? "checkbox" : "square-outline"}
                   size={18}
@@ -424,39 +368,39 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
             </View>
           </View>
         ) : (
-          /* SCREEN 3: NEW PARTNER KYC REGISTRATION + PASSWORD */
+          /* SCREEN 3: MINIMAL & FAST NEW PARTNER REGISTRATION */
           <View style={styles.card}>
-            <Text style={styles.cardHeading}>Partner Registration</Text>
-            <Text style={styles.cardSub}>Complete KYC details & create your login password</Text>
+            <Text style={styles.cardHeading}>Quick Partner Signup</Text>
+            <Text style={styles.cardSub}>Fill basic details — OMAA team will call you for KYC verification</Text>
 
-            <Text style={styles.sectionTitle}>1. Account & Basic Profile</Text>
             <FormInput
-              label="Full Name (As per Aadhaar)"
+              label="Full Name"
               required
-              placeholder="e.g. Rajesh Kumar"
+              placeholder="Enter your full name"
               value={reg.full_name}
               onChangeText={(v) => setReg({ ...reg, full_name: v })}
             />
-            <FormInput
-              label="Mobile Number"
-              required
-              keyboardType="phone-pad"
-              maxLength={10}
-              placeholder="10-digit mobile number"
-              value={reg.mobile}
-              onChangeText={(v) => setReg({ ...reg, mobile: v.replace(/\D/g, "") })}
-            />
-            <FormInput
-              label="Email Address (Optional)"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              placeholder="partner@email.com"
-              value={reg.email}
-              onChangeText={(v) => setReg({ ...reg, email: v })}
-            />
 
             <View style={styles.inputGroup}>
-              <Text style={styles.fieldLabel}>Create Login Password *</Text>
+              <Text style={styles.fieldLabel}>Mobile Number *</Text>
+              <View style={styles.phoneInputBox}>
+                <View style={styles.countryPrefix}>
+                  <Text style={styles.flagText}>🇮🇳 +91</Text>
+                </View>
+                <TextInput
+                  style={styles.phoneTextInput}
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  placeholder="10-digit mobile number"
+                  placeholderTextColor={OMAA_THEME.textMuted}
+                  value={reg.mobile}
+                  onChangeText={(v) => setReg({ ...reg, mobile: v.replace(/\D/g, "") })}
+                />
+              </View>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.fieldLabel}>Create Password *</Text>
               <View style={styles.iconInputBox}>
                 <Ionicons name="lock-closed-outline" size={18} color={OMAA_THEME.textMuted} />
                 <TextInput
@@ -477,44 +421,15 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
               </View>
             </View>
 
-            <Text style={styles.fieldLabel}>Live Profile Photo (For Face Verification)</Text>
-            <View style={styles.uploadRow}>
-              {reg.profile_photo_url ? (
-                <Image source={{ uri: reg.profile_photo_url }} style={styles.thumb} />
-              ) : null}
-              <TouchableOpacity style={styles.uploadBtn} onPress={() => setCameraTarget("profile")}>
-                <Ionicons name="camera" size={18} color={OMAA_THEME.brandBlue} />
-                <Text style={styles.uploadBtnText}>
-                  {reg.profile_photo_url ? "Retake Profile Selfie" : "Capture Profile Selfie"}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
             <FormInput
-              label="Complete Address"
+              label="City / Service Area"
               required
-              multiline
-              placeholder="House no., Street, Landmark"
-              value={reg.address}
-              onChangeText={(v) => setReg({ ...reg, address: v })}
-            />
-            <FormInput
-              label="City"
-              required
-              placeholder="e.g. Noida / Delhi"
-              value={reg.city}
-              onChangeText={(v) => setReg({ ...reg, city: v })}
-            />
-            <FormInput
-              label="Service Area / Zones"
-              required
-              placeholder="e.g. Noida Sector 62, Indirapuram"
+              placeholder="e.g. Noida Sector 62, Ghaziabad, Delhi"
               value={reg.service_area}
               onChangeText={(v) => setReg({ ...reg, service_area: v })}
             />
 
-            <Text style={styles.sectionTitle}>2. Service Categories & Experience</Text>
-            <Text style={styles.fieldLabel}>Select Service Categories *</Text>
+            <Text style={styles.fieldLabel}>Service Category *</Text>
             <View style={styles.chipWrap}>
               {categories.map((cat) => {
                 const catId = Number(cat.id);
@@ -533,7 +448,7 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
               })}
             </View>
 
-            <Text style={styles.fieldLabel}>Service Experience *</Text>
+            <Text style={styles.fieldLabel}>Experience</Text>
             <View style={styles.chipWrap}>
               {EXPERIENCE_OPTIONS.map((exp) => {
                 const selected = reg.experience_years === exp;
@@ -549,104 +464,12 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
               })}
             </View>
 
-            <Text style={styles.sectionTitle}>3. Identity Documents (KYC)</Text>
-            <FormInput
-              label="Aadhaar Number"
-              required
-              keyboardType="number-pad"
-              maxLength={12}
-              placeholder="12-digit Aadhaar number"
-              value={reg.aadhaar_number}
-              onChangeText={(v) => setReg({ ...reg, aadhaar_number: v.replace(/\D/g, "") })}
-            />
-            <TouchableOpacity style={styles.docBtn} onPress={() => setCameraTarget("aadhaar")}>
-              <Ionicons name="document-attach-outline" size={16} color={OMAA_THEME.brandBlue} />
-              <Text style={styles.docBtnText}>
-                {reg.aadhaar_photo_url ? "Aadhaar Photo Captured (Retake)" : "Capture Aadhaar Card Photo"}
+            <View style={styles.verifyCallBox}>
+              <Ionicons name="call" size={16} color={OMAA_THEME.softGreenDark} />
+              <Text style={styles.verifyCallText}>
+                Our OMAA team will call you to complete remaining KYC & bank verification before activating your account.
               </Text>
-            </TouchableOpacity>
-
-            <FormInput
-              label="PAN Card Number"
-              autoCapitalize="characters"
-              maxLength={10}
-              placeholder="e.g. ABCDE1234F"
-              value={reg.pan_number}
-              onChangeText={(v) => setReg({ ...reg, pan_number: v.toUpperCase() })}
-            />
-            <TouchableOpacity style={styles.docBtn} onPress={() => setCameraTarget("pan")}>
-              <Ionicons name="card-outline" size={16} color={OMAA_THEME.brandBlue} />
-              <Text style={styles.docBtnText}>
-                {reg.pan_photo_url ? "PAN Card Captured (Retake)" : "Capture PAN Card Photo"}
-              </Text>
-            </TouchableOpacity>
-
-            <Text style={styles.sectionTitle}>4. Bank Details</Text>
-            <FormInput
-              label="Account Holder Name"
-              required
-              placeholder="Name on bank passbook"
-              value={reg.bank_account_holder}
-              onChangeText={(v) => setReg({ ...reg, bank_account_holder: v })}
-            />
-            <FormInput
-              label="Bank Name"
-              required
-              placeholder="e.g. State Bank of India"
-              value={reg.bank_name}
-              onChangeText={(v) => setReg({ ...reg, bank_name: v })}
-            />
-            <FormInput
-              label="Branch Name"
-              placeholder="e.g. Sector 62 Noida"
-              value={reg.bank_branch}
-              onChangeText={(v) => setReg({ ...reg, bank_branch: v })}
-            />
-            <FormInput
-              label="Account Number"
-              required
-              keyboardType="number-pad"
-              placeholder="Enter bank account number"
-              value={reg.bank_account_number}
-              onChangeText={(v) => setReg({ ...reg, bank_account_number: v.replace(/\D/g, "") })}
-            />
-            <FormInput
-              label="IFSC Code"
-              required
-              autoCapitalize="characters"
-              maxLength={11}
-              placeholder="e.g. SBIN0001234"
-              value={reg.bank_ifsc}
-              onChangeText={(v) => setReg({ ...reg, bank_ifsc: v.toUpperCase() })}
-            />
-            <TouchableOpacity style={styles.docBtn} onPress={() => setCameraTarget("cheque")}>
-              <Ionicons name="receipt-outline" size={16} color={OMAA_THEME.brandBlue} />
-              <Text style={styles.docBtnText}>
-                {reg.cancelled_cheque_url ? "Cancelled Cheque Captured" : "Capture Cancelled Cheque / Passbook"}
-              </Text>
-            </TouchableOpacity>
-
-            <Text style={styles.sectionTitle}>5. Emergency Contact</Text>
-            <FormInput
-              label="Emergency Contact Name"
-              required
-              placeholder="Family member / relative name"
-              value={reg.emergency_contact_name}
-              onChangeText={(v) => setReg({ ...reg, emergency_contact_name: v })}
-            />
-            <FormInput
-              label="Emergency Contact Mobile"
-              required
-              keyboardType="phone-pad"
-              maxLength={10}
-              placeholder="10-digit mobile number"
-              value={reg.emergency_contact_phone}
-              onChangeText={(v) => setReg({ ...reg, emergency_contact_phone: v.replace(/\D/g, "") })}
-            />
-
-            <Text style={styles.note}>
-              Account activates only after OMAA Super Admin verifies your KYC documents.
-            </Text>
+            </View>
 
             <TouchableOpacity
               style={[styles.primaryGradBtn, loading && { opacity: 0.7 }]}
@@ -657,7 +480,7 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
                 <ActivityIndicator color={OMAA_THEME.white} />
               ) : (
                 <>
-                  <Text style={styles.primaryBtnText}>Submit & Register</Text>
+                  <Text style={styles.primaryBtnText}>Submit Registration</Text>
                   <Ionicons name="arrow-forward" size={18} color={OMAA_THEME.white} />
                 </>
               )}
@@ -672,27 +495,6 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
           </View>
         )}
       </ScrollView>
-
-      <CameraCaptureModal
-        visible={Boolean(cameraTarget)}
-        title={
-          cameraTarget === "profile"
-            ? "Capture Profile Selfie"
-            : cameraTarget === "aadhaar"
-            ? "Capture Aadhaar Card"
-            : cameraTarget === "pan"
-            ? "Capture PAN Card"
-            : "Capture Cancelled Cheque"
-        }
-        subtitle={
-          cameraTarget === "profile"
-            ? "Face the camera in good lighting"
-            : "Place document clearly inside frame"
-        }
-        facing={cameraTarget === "profile" ? "front" : "back"}
-        onCapture={handlePhotoCaptured}
-        onClose={() => setCameraTarget(null)}
-      />
     </KeyboardAvoidingView>
   );
 }
@@ -913,47 +715,6 @@ const styles = StyleSheet.create({
   bottomSwitchRow: { flexDirection: "row", justifyContent: "center", marginTop: 18 },
   bottomSwitchLabel: { fontSize: 13, color: OMAA_THEME.textSecondary },
   bottomSwitchLink: { fontSize: 13, fontWeight: "800", color: OMAA_THEME.brandBlue },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: "900",
-    color: OMAA_THEME.brandBlue,
-    marginTop: 14,
-    marginBottom: 10,
-    borderBottomWidth: 1,
-    borderColor: OMAA_THEME.border,
-    paddingBottom: 6,
-  },
-  uploadRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 },
-  thumb: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: OMAA_THEME.softGreen },
-  uploadBtn: {
-    flex: 1,
-    flexDirection: "row",
-    gap: 8,
-    backgroundColor: OMAA_THEME.softBlueBg,
-    borderWidth: 1.5,
-    borderColor: OMAA_THEME.softBlueBorder,
-    borderStyle: "dashed",
-    borderRadius: 12,
-    paddingVertical: 14,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  uploadBtnText: { color: OMAA_THEME.brandBlue, fontWeight: "800", fontSize: 13 },
-  docBtn: {
-    flexDirection: "row",
-    gap: 8,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: OMAA_THEME.softBlueBg,
-    borderWidth: 1.5,
-    borderColor: OMAA_THEME.softBlueBorder,
-    borderStyle: "dashed",
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginBottom: 14,
-  },
-  docBtnText: { color: OMAA_THEME.brandBlue, fontWeight: "700", fontSize: 12 },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 },
   chip: {
     backgroundColor: OMAA_THEME.surfaceMuted,
@@ -966,5 +727,16 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: OMAA_THEME.softGreenBg, borderColor: OMAA_THEME.softGreen },
   chipText: { fontSize: 12, fontWeight: "700", color: OMAA_THEME.textSecondary },
   chipTextSelected: { color: OMAA_THEME.softGreenDark },
-  note: { fontSize: 12, color: OMAA_THEME.textSecondary, marginBottom: 12, lineHeight: 17 },
+  verifyCallBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    backgroundColor: OMAA_THEME.softGreenBg,
+    borderColor: OMAA_THEME.softGreenBorder,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  verifyCallText: { flex: 1, fontSize: 12, color: OMAA_THEME.softGreenDark, fontWeight: "600", lineHeight: 17 },
 });
