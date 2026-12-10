@@ -9,62 +9,70 @@ export async function GET(req: NextRequest) {
 
   const pid = auth.partner.partnerId;
   try {
-    const settings = await getPartnerSystemSettings();
-    const [[pRow]]: any = await pool.query(
-      `SELECT wallet_balance, min_wallet_balance_override FROM partners WHERE id = ? LIMIT 1`,
-      [pid]
-    );
-    const [txns]: any = await pool.query(
-      `SELECT id, booking_id, txn_type, direction, amount, balance_before, balance_after,
-              reference_id, description, created_at
-       FROM partner_wallet_transactions
-       WHERE partner_id = ?
-       ORDER BY id DESC LIMIT 100`,
-      [pid]
-    );
-    const [[summary]]: any = await pool.query(
-      `SELECT
-        COALESCE(SUM(CASE WHEN txn_type = 'ACCEPTANCE_COMMISSION' THEN amount ELSE 0 END), 0) AS total_acceptance_commission,
-        COALESCE(SUM(CASE WHEN txn_type = 'COMPLETION_COMMISSION' THEN amount ELSE 0 END), 0) AS total_completion_commission,
-        COALESCE(SUM(CASE WHEN txn_type = 'RECHARGE' THEN amount ELSE 0 END), 0) AS total_recharged,
-        COALESCE(SUM(CASE WHEN txn_type = 'REFUND' THEN amount ELSE 0 END), 0) AS total_refunded
-       FROM partner_wallet_transactions WHERE partner_id = ?`,
-      [pid]
-    );
-    const [invoices]: any = await pool.query(
-      `SELECT ji.invoice_number, ji.booking_id, ji.total_amount, ji.issued_at,
-              jp.payment_mode, jp.admin_verification_status
-       FROM job_invoices ji
-       LEFT JOIN job_payments jp ON jp.invoice_id = ji.id
-       WHERE ji.partner_id = ?
-       ORDER BY ji.id DESC LIMIT 50`,
-      [pid]
-    );
-
-    const [[cashStats]]: any = await pool.query(
-      `SELECT
-        COALESCE(SUM(CASE WHEN payment_mode = 'CASH' THEN amount ELSE 0 END), 0) AS cash_collected,
-        COALESCE(SUM(CASE WHEN payment_mode IN ('UPI','BANK_TRANSFER') THEN amount ELSE 0 END), 0) AS online_collected
-       FROM job_payments WHERE partner_id = ?`,
-      [pid]
-    );
-
-    // Real 6-month earnings & commission series from DB
-    const [invMonthly]: any = await pool.query(
-      `SELECT DATE_FORMAT(issued_at, '%Y-%m') AS ym, COALESCE(SUM(total_amount), 0) AS gross
-       FROM job_invoices
-       WHERE partner_id = ? AND issued_at >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 5 MONTH)
-       GROUP BY ym`,
-      [pid]
-    );
-    const [commMonthly]: any = await pool.query(
-      `SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, COALESCE(SUM(amount), 0) AS deductions
-       FROM partner_wallet_transactions
-       WHERE partner_id = ? AND direction = 'DEBIT'
-         AND created_at >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 5 MONTH)
-       GROUP BY ym`,
-      [pid]
-    );
+    const [
+      settings,
+      [[pRow]],
+      [txns],
+      [[summary]],
+      [invoices],
+      [[cashStats]],
+      [invMonthly],
+      [commMonthly],
+    ]: any = await Promise.all([
+      getPartnerSystemSettings(),
+      pool.query(
+        `SELECT wallet_balance, min_wallet_balance_override FROM partners WHERE id = ? LIMIT 1`,
+        [pid]
+      ),
+      pool.query(
+        `SELECT id, booking_id, txn_type, direction, amount, balance_before, balance_after,
+                reference_id, description, created_at
+         FROM partner_wallet_transactions
+         WHERE partner_id = ?
+         ORDER BY id DESC LIMIT 100`,
+        [pid]
+      ),
+      pool.query(
+        `SELECT
+          COALESCE(SUM(CASE WHEN txn_type = 'ACCEPTANCE_COMMISSION' THEN amount ELSE 0 END), 0) AS total_acceptance_commission,
+          COALESCE(SUM(CASE WHEN txn_type = 'COMPLETION_COMMISSION' THEN amount ELSE 0 END), 0) AS total_completion_commission,
+          COALESCE(SUM(CASE WHEN txn_type = 'RECHARGE' THEN amount ELSE 0 END), 0) AS total_recharged,
+          COALESCE(SUM(CASE WHEN txn_type = 'REFUND' THEN amount ELSE 0 END), 0) AS total_refunded
+         FROM partner_wallet_transactions WHERE partner_id = ?`,
+        [pid]
+      ),
+      pool.query(
+        `SELECT ji.invoice_number, ji.booking_id, ji.total_amount, ji.issued_at,
+                jp.payment_mode, jp.admin_verification_status
+         FROM job_invoices ji
+         LEFT JOIN job_payments jp ON jp.invoice_id = ji.id
+         WHERE ji.partner_id = ?
+         ORDER BY ji.id DESC LIMIT 50`,
+        [pid]
+      ),
+      pool.query(
+        `SELECT
+          COALESCE(SUM(CASE WHEN payment_mode = 'CASH' THEN amount ELSE 0 END), 0) AS cash_collected,
+          COALESCE(SUM(CASE WHEN payment_mode IN ('UPI','BANK_TRANSFER') THEN amount ELSE 0 END), 0) AS online_collected
+         FROM job_payments WHERE partner_id = ?`,
+        [pid]
+      ),
+      pool.query(
+        `SELECT DATE_FORMAT(issued_at, '%Y-%m') AS ym, COALESCE(SUM(total_amount), 0) AS gross
+         FROM job_invoices
+         WHERE partner_id = ? AND issued_at >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 5 MONTH)
+         GROUP BY ym`,
+        [pid]
+      ),
+      pool.query(
+        `SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, COALESCE(SUM(amount), 0) AS deductions
+         FROM partner_wallet_transactions
+         WHERE partner_id = ? AND direction = 'DEBIT'
+           AND created_at >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 5 MONTH)
+         GROUP BY ym`,
+        [pid]
+      ),
+    ]);
 
     const invMap: Record<string, number> = {};
     for (const r of invMonthly || []) invMap[r.ym] = Number(r.gross || 0);

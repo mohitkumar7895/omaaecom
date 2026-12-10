@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, RefreshControl, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedJson, setCachedJson } from "../api/client";
 import { OMAA_THEME } from "../theme";
 
 export default function EarningsScreen() {
@@ -9,18 +9,26 @@ export default function EarningsScreen() {
   const [tab, setTab] = useState<"all" | "recharges" | "commissions" | "refunds" | "invoices">("all");
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = async () => {
-    setRefreshing(true);
+  const load = async (silent = false) => {
+    if (!silent) setRefreshing(true);
     try {
       const res = await apiRequest("/partner/wallet");
       setData(res);
+      setCachedJson("wallet", res);
     } finally {
-      setRefreshing(false);
+      if (!silent) setRefreshing(false);
     }
   };
 
   useEffect(() => {
-    load();
+    getCachedJson("wallet").then((cached) => {
+      if (cached) {
+        setData(cached);
+        load(true);
+      } else {
+        load(false);
+      }
+    });
   }, []);
 
   const w = data?.wallet;

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, Switch, RefreshControl, Alert, TouchableOpacity, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedJson, setCachedJson } from "../api/client";
 import { OMAA_THEME } from "../theme";
 
 export default function HomeScreen({
@@ -16,22 +16,30 @@ export default function HomeScreen({
   const [dash, setDash] = useState<any>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = async () => {
-    setRefreshing(true);
+  const load = async (silent = false) => {
+    if (!silent) setRefreshing(true);
     try {
       const res = await apiRequest("/partner/dashboard");
       setDash(res.dashboard);
+      setCachedJson("dashboard", res.dashboard);
     } catch (e: any) {
-      if (e.code !== "PARTNER_NOT_VERIFIED") {
+      if (!silent && e.code !== "PARTNER_NOT_VERIFIED") {
         Alert.alert("Dashboard Error", e.message);
       }
     } finally {
-      setRefreshing(false);
+      if (!silent) setRefreshing(false);
     }
   };
 
   useEffect(() => {
-    load();
+    getCachedJson("dashboard").then((cached) => {
+      if (cached) {
+        setDash(cached);
+        load(true);
+      } else {
+        load(false);
+      }
+    });
   }, []);
 
   const toggleAvailability = async (val: boolean) => {
@@ -60,7 +68,7 @@ export default function HomeScreen({
           <Text style={styles.pendingText}>
             OMAA Super Admin is reviewing your documents and bank details. Once approved, Leads, Jobs, Rate Card, and Wallet will activate automatically.
           </Text>
-          <TouchableOpacity style={styles.refreshBtn} onPress={load}>
+          <TouchableOpacity style={styles.refreshBtn} onPress={() => load()}>
             <Ionicons name="refresh" size={16} color={OMAA_THEME.white} />
             <Text style={styles.refreshBtnText}>Check Approval Status</Text>
           </TouchableOpacity>

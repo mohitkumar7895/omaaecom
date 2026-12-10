@@ -137,7 +137,7 @@ export default function IncomingLeadPopup({
       });
       onAccepted(res);
     } catch (e: any) {
-      Animated.spring(dragX, { toValue: 0, useNativeDriver: false }).start();
+      Animated.spring(dragX, { toValue: 0, useNativeDriver: true }).start();
       if (e.status === 409) {
         setLeadClosedState("TAKEN");
         setStatusError(e.message || "This lead was already assigned to another partner.");
@@ -168,13 +168,13 @@ export default function IncomingLeadPopup({
             Animated.timing(dragX, {
               toValue: maxSlideRef.current,
               duration: 120,
-              useNativeDriver: false,
+              useNativeDriver: true,
             }).start(() => triggerAccept());
           } else {
             Animated.spring(dragX, {
               toValue: 0,
               friction: 6,
-              useNativeDriver: false,
+              useNativeDriver: true,
             }).start();
           }
         },

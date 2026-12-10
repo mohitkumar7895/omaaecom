@@ -13,7 +13,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
-import { apiRequest, getPartnerToken } from "./src/api/client";
+import { apiRequest, getPartnerCache, getPartnerToken, setPartnerCache, setPartnerToken } from "./src/api/client";
 import SplashScreen from "./src/screens/SplashScreen";
 import AuthScreen from "./src/screens/AuthScreen";
 import HomeScreen from "./src/screens/HomeScreen";
@@ -41,7 +41,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<BottomTab>("home");
   const [profileSection, setProfileSection] = useState<ProfileSection>("menu");
 
-  // Global Incoming Lead Popup state (renders right over Dashboard)
   const [incomingLead, setIncomingLead] = useState<any | null>(null);
   const dismissedDispatchIds = useRef<Set<number>>(new Set());
 
@@ -50,7 +49,7 @@ export default function App() {
       const url = explicitDispatchId
         ? `/partner/leads?dispatch_id=${explicitDispatchId}`
         : "/partner/leads?tab=new";
-      const res = await apiRequest(url);
+      const res = await apiRequest(url, { timeoutMs: 8000 });
       const list = res?.leads || [];
       if (list.length === 0) return;
 
@@ -67,23 +66,42 @@ export default function App() {
 
   useEffect(() => {
     (async () => {
-      const minSplashDelay = new Promise((r) => setTimeout(r, 900));
       try {
-        const token = await getPartnerToken();
+        const [token, cachedPartner] = await Promise.all([getPartnerToken(), getPartnerCache()]);
+        if (token && cachedPartner) {
+          // Instant 0ms startup from cache; verify profile silently in background
+          setPartner(cachedPartner);
+          setBooting(false);
+          apiRequest("/partner/profile")
+            .then((res) => {
+              if (res?.partner) {
+                setPartner(res.partner);
+                setPartnerCache(res.partner);
+              }
+            })
+            .catch((e) => {
+              if (e?.status === 401) {
+                setPartnerToken(null);
+                setPartner(null);
+              }
+            });
+          return;
+        }
         if (token) {
           const res = await apiRequest("/partner/profile");
-          if (res?.partner) setPartner(res.partner);
+          if (res?.partner) {
+            setPartner(res.partner);
+            setPartnerCache(res.partner);
+          }
         }
       } catch {
         setPartner(null);
       } finally {
-        await minSplashDelay;
         setBooting(false);
       }
     })();
   }, []);
 
-  // Push Registration + Notification Listeners + Active Foreground Lead Polling
   useEffect(() => {
     if (!partner || partner.kyc_status !== "APPROVED" || !partner.is_active) return;
 
@@ -115,16 +133,13 @@ export default function App() {
       }
     })();
 
-    // Initial check + every 8s poll
     checkForNewLeads();
-    const poll = setInterval(() => checkForNewLeads(), 8000);
+    const poll = setInterval(() => checkForNewLeads(), 15000);
 
-    // Check immediately when returning from background
     const appSub = AppState.addEventListener("change", (nextState) => {
       if (nextState === "active") checkForNewLeads();
     });
 
-    // Wake popup immediately on push notification arrival or tap
     const recvSub = Notifications.addNotificationReceivedListener((notif) => {
       const dispId = Number(notif?.request?.content?.data?.dispatch_id || 0);
       checkForNewLeads(dispId > 0 ? dispId : undefined);
@@ -155,7 +170,12 @@ export default function App() {
     return (
       <>
         <StatusBar style="dark" />
-        <AuthScreen onAuthenticated={(p) => setPartner(p)} />
+        <AuthScreen
+          onAuthenticated={(p) => {
+            setPartnerCache(p);
+            setPartner(p);
+          }}
+        />
       </>
     );
   }
@@ -178,8 +198,9 @@ export default function App() {
   return (
     <SafeAreaView style={[styles.root, { paddingTop: androidTopPad }]}>
       <StatusBar style="dark" />
+      {/* Keep all 5 tab screens mounted for instant 0ms tab switching */}
       <View style={styles.body}>
-        {activeTab === "home" && (
+        <View style={[styles.tabPane, activeTab !== "home" && styles.tabHidden]}>
           <HomeScreen
             partner={partner}
             onNavigateTab={(t) => {
@@ -191,8 +212,8 @@ export default function App() {
               setActiveTab("profile");
             }}
           />
-        )}
-        {activeTab === "leads" && (
+        </View>
+        <View style={[styles.tabPane, activeTab !== "leads" && styles.tabHidden]}>
           <LeadsScreen
             onLeadAccepted={() => setActiveTab("jobs")}
             onOpenLeadPopup={(leadItem) => {
@@ -200,23 +221,27 @@ export default function App() {
               setIncomingLead(leadItem);
             }}
           />
-        )}
-        {activeTab === "jobs" && <JobsScreen />}
-        {activeTab === "earnings" && <EarningsScreen />}
-        {activeTab === "profile" && (
+        </View>
+        <View style={[styles.tabPane, activeTab !== "jobs" && styles.tabHidden]}>
+          <JobsScreen />
+        </View>
+        <View style={[styles.tabPane, activeTab !== "earnings" && styles.tabHidden]}>
+          <EarningsScreen />
+        </View>
+        <View style={[styles.tabPane, activeTab !== "profile" && styles.tabHidden]}>
           <ProfileScreen
             partner={partner}
             initialSection={profileSection}
             onLogout={() => {
               setIncomingLead(null);
               setProfileSection("menu");
+              setPartnerCache(null);
               setPartner(null);
             }}
           />
-        )}
+        </View>
       </View>
 
-      {/* Samsung Incoming Call Style Lead Popup (Overlays Dashboard with Dimmed Backdrop) */}
       <IncomingLeadPopup
         lead={incomingLead}
         onDismiss={() => {
@@ -235,13 +260,13 @@ export default function App() {
         }}
       />
 
-      {/* 5-Tab Bottom Navigation: Home | Leads | My Jobs | Earnings | Profile */}
       <View style={styles.bottomBar}>
         {navItems.map((item) => {
           const active = activeTab === item.id;
           return (
             <TouchableOpacity
               key={item.id}
+              activeOpacity={0.7}
               style={styles.navBtn}
               onPress={() => {
                 if (item.id === "profile") setProfileSection("menu");
@@ -266,6 +291,8 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: OMAA_THEME.canvas },
   body: { flex: 1 },
+  tabPane: { flex: 1 },
+  tabHidden: { display: "none" },
   bottomBar: {
     flexDirection: "row",
     borderTopWidth: 1,

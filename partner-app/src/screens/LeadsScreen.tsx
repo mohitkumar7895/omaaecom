@@ -10,7 +10,7 @@ import {
   Linking,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedJson, setCachedJson } from "../api/client";
 import { OMAA_THEME } from "../theme";
 
 export default function LeadsScreen({
@@ -24,13 +24,21 @@ export default function LeadsScreen({
   const [leads, setLeads] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = async () => {
-    setRefreshing(true);
+  const load = async (silent = false) => {
+    const cacheKey = `leads_${tab}`;
+    const cached = await getCachedJson<any[]>(cacheKey);
+    if (cached) {
+      setLeads(cached);
+    } else if (!silent) {
+      setRefreshing(true);
+    }
     try {
       const res = await apiRequest(`/partner/leads?tab=${tab}`);
-      setLeads(res.leads || []);
+      const nextLeads = res.leads || [];
+      setLeads(nextLeads);
+      setCachedJson(cacheKey, nextLeads);
     } catch (e: any) {
-      Alert.alert("Error", e.message);
+      if (!cached) Alert.alert("Error", e.message);
     } finally {
       setRefreshing(false);
     }

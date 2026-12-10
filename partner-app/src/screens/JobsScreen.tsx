@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedJson, setCachedJson } from "../api/client";
 import FormInput from "../components/FormInput";
 import CameraCaptureModal from "../components/CameraCaptureModal";
 import { OMAA_THEME } from "../theme";
@@ -73,31 +73,45 @@ export default function JobsScreen() {
   const [additionalCharges, setAdditionalCharges] = useState("0");
   const [additionalNote, setAdditionalNote] = useState("");
 
-  const loadJobs = async () => {
-    setRefreshing(true);
+  const loadJobs = async (silent = false) => {
+    if (!silent) setRefreshing(true);
     try {
       const res = await apiRequest(`/partner/jobs?tab=${tab}`);
       setJobs(res.jobs || []);
+      setCachedJson(`jobs_${tab}`, res.jobs || []);
     } finally {
-      setRefreshing(false);
+      if (!silent) setRefreshing(false);
     }
   };
 
   const loadDetail = async (bookingId: number) => {
+    const cachedRc = await getCachedJson("rate_card");
+    if (cachedRc && !rateCard) setRateCard(cachedRc);
+
     const res = await apiRequest(`/partner/jobs/${bookingId}`);
     setDetail(res);
     setSelectedJobId(bookingId);
     if (res?.diagnosis?.diagnosis_notes) setDiagnosisNotes(res.diagnosis.diagnosis_notes);
     if (res?.diagnosis?.service_details) setServiceDetails(res.diagnosis.service_details);
     if (res?.diagnosis?.work_notes) setWorkNotes(res.diagnosis.work_notes);
-    if (!rateCard) {
+    if (!rateCard && !cachedRc) {
       const rc = await apiRequest("/partner/rate-card").catch(() => null);
-      if (rc?.success) setRateCard(rc);
+      if (rc?.success) {
+        setRateCard(rc);
+        setCachedJson("rate_card", rc);
+      }
     }
   };
 
   useEffect(() => {
-    loadJobs();
+    getCachedJson(`jobs_${tab}`).then((cached) => {
+      if (cached) {
+        setJobs(cached);
+        loadJobs(true);
+      } else {
+        loadJobs(false);
+      }
+    });
   }, [tab]);
 
   const openMapsNavigation = (lat: number | null, lng: number | null, address: string) => {

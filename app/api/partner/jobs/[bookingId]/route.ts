@@ -23,24 +23,38 @@ export async function GET(
       return NextResponse.json({ success: false, error: "Job not found or not assigned to you" }, { status: 404 });
     }
 
-    const [selfies]: any = await pool.query(
-      `SELECT id, distance_meters, allowed_radius_meters, gps_verified, face_match_score, face_matched,
-              liveness_score, liveness_passed, status, failure_reason, captured_at
-       FROM job_selfie_verifications WHERE booking_id = ? ORDER BY id DESC LIMIT 5`,
-      [bId]
-    );
-    const [diagnoses]: any = await pool.query(
-      `SELECT * FROM job_diagnoses WHERE booking_id = ? LIMIT 1`,
-      [bId]
-    );
-    const [media]: any = await pool.query(
-      `SELECT id, media_type, file_url, caption, uploaded_at FROM job_media WHERE booking_id = ? ORDER BY id ASC`,
-      [bId]
-    );
-    const [estimates]: any = await pool.query(
-      `SELECT * FROM job_estimates WHERE booking_id = ? ORDER BY version_no DESC LIMIT 1`,
-      [bId]
-    );
+    const [
+      [selfies],
+      [diagnoses],
+      [media],
+      [estimates],
+      [invoices],
+      [payments],
+      [warranties],
+      settings,
+    ]: any = await Promise.all([
+      pool.query(
+        `SELECT id, distance_meters, allowed_radius_meters, gps_verified, face_match_score, face_matched,
+                liveness_score, liveness_passed, status, failure_reason, captured_at
+         FROM job_selfie_verifications WHERE booking_id = ? ORDER BY id DESC LIMIT 5`,
+        [bId]
+      ),
+      pool.query(`SELECT * FROM job_diagnoses WHERE booking_id = ? LIMIT 1`, [bId]),
+      pool.query(
+        `SELECT id, media_type, file_url, caption, uploaded_at FROM job_media WHERE booking_id = ? ORDER BY id ASC`,
+        [bId]
+      ),
+      pool.query(`SELECT * FROM job_estimates WHERE booking_id = ? ORDER BY version_no DESC LIMIT 1`, [bId]),
+      pool.query(`SELECT * FROM job_invoices WHERE booking_id = ? LIMIT 1`, [bId]),
+      pool.query(`SELECT * FROM job_payments WHERE booking_id = ? ORDER BY id DESC LIMIT 1`, [bId]),
+      pool.query(
+        `SELECT id, warranty_type, item_description, issued_date, expiry_date, days_valid, status
+         FROM warranties WHERE booking_id = ?`,
+        [bId]
+      ),
+      getPartnerSystemSettings(),
+    ]);
+
     let estimateItems: any[] = [];
     if (estimates?.[0]) {
       const [items]: any = await pool.query(
@@ -49,20 +63,6 @@ export async function GET(
       );
       estimateItems = items || [];
     }
-    const [invoices]: any = await pool.query(
-      `SELECT * FROM job_invoices WHERE booking_id = ? LIMIT 1`,
-      [bId]
-    );
-    const [payments]: any = await pool.query(
-      `SELECT * FROM job_payments WHERE booking_id = ? ORDER BY id DESC LIMIT 1`,
-      [bId]
-    );
-    const [warranties]: any = await pool.query(
-      `SELECT id, warranty_type, item_description, issued_date, expiry_date, days_valid, status
-       FROM warranties WHERE booking_id = ?`,
-      [bId]
-    );
-    const settings = await getPartnerSystemSettings();
 
     return NextResponse.json({
       success: true,

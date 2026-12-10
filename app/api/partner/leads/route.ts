@@ -5,12 +5,17 @@ import { toPartnerBookingDTO } from "@/lib/partner/privacy";
 import { processExpiredLeadDispatches } from "@/lib/partner/dispatch";
 import { getPartnerSystemSettings } from "@/lib/partner/settings";
 
+let lastExpirySweepAt = 0;
+
 export async function GET(req: NextRequest) {
   const auth = await requirePartner(req);
   if ("error" in auth) return auth.error;
 
   try {
-    await processExpiredLeadDispatches().catch(() => {});
+    if (Date.now() - lastExpirySweepAt > 25000) {
+      lastExpirySweepAt = Date.now();
+      await processExpiredLeadDispatches().catch(() => {});
+    }
     const settings = await getPartnerSystemSettings();
 
     const dispatchIdParam = req.nextUrl.searchParams.get("dispatch_id");
