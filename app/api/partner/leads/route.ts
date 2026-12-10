@@ -3,20 +3,32 @@ import pool from "@/lib/db";
 import { requirePartner } from "@/lib/partner/auth";
 import { toPartnerBookingDTO } from "@/lib/partner/privacy";
 import { processExpiredLeadDispatches } from "@/lib/partner/dispatch";
+import { getPartnerSystemSettings } from "@/lib/partner/settings";
 
 export async function GET(req: NextRequest) {
   const auth = await requirePartner(req);
   if ("error" in auth) return auth.error;
 
   try {
-    // Automatically sweep any timed-out dispatches before returning active leads
     await processExpiredLeadDispatches().catch(() => {});
+    const settings = await getPartnerSystemSettings();
 
+    const dispatchIdParam = req.nextUrl.searchParams.get("dispatch_id");
     const tab = (req.nextUrl.searchParams.get("tab") || "new").toLowerCase();
-    let statusClause = "ld.status = 'PENDING' AND ld.expires_at > NOW()";
-    if (tab === "accepted") statusClause = "ld.status = 'ACCEPTED'";
-    else if (tab === "rejected") statusClause = "ld.status IN ('REJECTED', 'TIMEOUT', 'EXPIRED_TAKEN')";
-    else if (tab === "all") statusClause = "1=1";
+
+    let whereClause = "ld.partner_id = ?";
+    const queryParams: any[] = [auth.partner.partnerId];
+
+    if (dispatchIdParam && Number.isFinite(Number(dispatchIdParam))) {
+      whereClause += " AND ld.id = ?";
+      queryParams.push(Number(dispatchIdParam));
+    } else {
+      let statusClause = "ld.status = 'PENDING' AND ld.expires_at > NOW()";
+      if (tab === "accepted") statusClause = "ld.status = 'ACCEPTED'";
+      else if (tab === "rejected") statusClause = "ld.status IN ('REJECTED', 'TIMEOUT', 'EXPIRED_TAKEN')";
+      else if (tab === "all") statusClause = "1=1";
+      whereClause += ` AND ${statusClause}`;
+    }
 
     const [rows]: any = await pool.query(
       `SELECT
@@ -26,6 +38,7 @@ export async function GET(req: NextRequest) {
          ld.dispatch_type,
          ld.status AS dispatch_status,
          ld.expires_at,
+         GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), ld.expires_at)) AS sql_seconds_remaining,
          ld.sent_at,
          ld.delivered_at,
          ld.responded_at,
@@ -33,28 +46,41 @@ export async function GET(req: NextRequest) {
          b.*
        FROM lead_dispatches ld
        JOIN bookings b ON b.id = ld.booking_id
-       WHERE ld.partner_id = ? AND ${statusClause}
+       WHERE ${whereClause}
        ORDER BY ld.id DESC LIMIT 50`,
-      [auth.partner.partnerId]
+      queryParams
     );
 
-    const leads = (rows || []).map((r: any) => ({
-      dispatch_id: Number(r.dispatch_id),
-      batch_no: Number(r.batch_no),
-      dispatch_type: r.dispatch_type,
-      dispatch_status: r.dispatch_status,
-      expires_at: r.expires_at ? new Date(r.expires_at).toISOString() : null,
-      seconds_remaining: r.expires_at
-        ? Math.max(0, Math.floor((new Date(r.expires_at).getTime() - Date.now()) / 1000))
-        : 0,
-      sent_at: r.sent_at ? new Date(r.sent_at).toISOString() : null,
-      delivered_at: r.delivered_at ? new Date(r.delivered_at).toISOString() : null,
-      responded_at: r.responded_at ? new Date(r.responded_at).toISOString() : null,
-      rejection_reason: r.rejection_reason || null,
-      booking: toPartnerBookingDTO({ ...r, id: r.booking_id }),
-    }));
+    const leads = (rows || []).map((r: any) => {
+      const dto = toPartnerBookingDTO({ ...r, id: r.booking_id });
+      const serviceTitles = (dto.services || [])
+        .map((s: any) => s?.title || s?.name)
+        .filter(Boolean)
+        .join(", ");
+      return {
+        dispatch_id: Number(r.dispatch_id),
+        batch_no: Number(r.batch_no),
+        dispatch_type: r.dispatch_type,
+        dispatch_status: r.dispatch_status,
+        visit_charge: settings.visit_charge,
+        service_details: serviceTitles || dto.customer_problem || dto.service_category,
+        expires_at: r.expires_at ? new Date(r.expires_at).toISOString() : null,
+        seconds_remaining: Number(r.sql_seconds_remaining || 0),
+        timeout_sec: settings.lead_accept_timeout_sec,
+        sent_at: r.sent_at ? new Date(r.sent_at).toISOString() : null,
+        delivered_at: r.delivered_at ? new Date(r.delivered_at).toISOString() : null,
+        responded_at: r.responded_at ? new Date(r.responded_at).toISOString() : null,
+        rejection_reason: r.rejection_reason || null,
+        booking: dto,
+      };
+    });
 
-    return NextResponse.json({ success: true, tab, leads });
+    return NextResponse.json({
+      success: true,
+      server_time: new Date().toISOString(),
+      tab,
+      leads,
+    });
   } catch (error: any) {
     console.error("[GET /api/partner/leads]", error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });

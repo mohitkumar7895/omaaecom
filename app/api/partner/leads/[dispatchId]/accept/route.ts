@@ -23,7 +23,8 @@ export async function POST(
     await conn.beginTransaction();
 
     const [dispRows]: any = await conn.query(
-      `SELECT * FROM lead_dispatches WHERE id = ? AND partner_id = ? FOR UPDATE`,
+      `SELECT *, TIMESTAMPDIFF(SECOND, NOW(), expires_at) AS seconds_left
+       FROM lead_dispatches WHERE id = ? AND partner_id = ? FOR UPDATE`,
       [dispId, auth.partner.partnerId]
     );
     if (!dispRows || dispRows.length === 0) {
@@ -35,12 +36,12 @@ export async function POST(
     if (dispatch.status !== "PENDING") {
       await conn.rollback();
       return NextResponse.json(
-        { success: false, error: `Lead is no longer available (status: ${dispatch.status}).` },
+        { success: false, code: "LEAD_UNAVAILABLE", error: `Lead is no longer available (${dispatch.status}).` },
         { status: 409 }
       );
     }
 
-    if (new Date(dispatch.expires_at).getTime() <= Date.now()) {
+    if (Number(dispatch.seconds_left || 0) <= 0) {
       await conn.query(`UPDATE lead_dispatches SET status = 'TIMEOUT', responded_at = NOW() WHERE id = ?`, [dispId]);
       await conn.commit();
       return NextResponse.json(

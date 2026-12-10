@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   SafeAreaView,
   View,
@@ -7,6 +7,8 @@ import {
   StyleSheet,
   Platform,
   StatusBar as RNStatusBar,
+  AppState,
+  Alert,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,6 +21,7 @@ import LeadsScreen from "./src/screens/LeadsScreen";
 import JobsScreen from "./src/screens/JobsScreen";
 import EarningsScreen from "./src/screens/EarningsScreen";
 import ProfileScreen, { ProfileSection } from "./src/screens/ProfileScreen";
+import IncomingLeadPopup from "./src/components/IncomingLeadPopup";
 import { OMAA_THEME } from "./src/theme";
 
 Notifications.setNotificationHandler({
@@ -38,6 +41,30 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<BottomTab>("home");
   const [profileSection, setProfileSection] = useState<ProfileSection>("menu");
 
+  // Global Incoming Lead Popup state (renders right over Dashboard)
+  const [incomingLead, setIncomingLead] = useState<any | null>(null);
+  const dismissedDispatchIds = useRef<Set<number>>(new Set());
+
+  const checkForNewLeads = async (explicitDispatchId?: number) => {
+    try {
+      const url = explicitDispatchId
+        ? `/partner/leads?dispatch_id=${explicitDispatchId}`
+        : "/partner/leads?tab=new";
+      const res = await apiRequest(url);
+      const list = res?.leads || [];
+      if (list.length === 0) return;
+
+      const candidate = list[0];
+      const dispId = Number(candidate.dispatch_id);
+      if (!explicitDispatchId && dismissedDispatchIds.current.has(dispId)) return;
+      if (candidate.dispatch_status === "PENDING" && Number(candidate.seconds_remaining || 0) > 0) {
+        setIncomingLead(candidate);
+      }
+    } catch {
+      // Silent background poll
+    }
+  };
+
   useEffect(() => {
     (async () => {
       const minSplashDelay = new Promise((r) => setTimeout(r, 900));
@@ -56,8 +83,10 @@ export default function App() {
     })();
   }, []);
 
+  // Push Registration + Notification Listeners + Active Foreground Lead Polling
   useEffect(() => {
-    if (!partner) return;
+    if (!partner || partner.kyc_status !== "APPROVED" || !partner.is_active) return;
+
     (async () => {
       try {
         if (Platform.OS === "android") {
@@ -82,10 +111,36 @@ export default function App() {
           }
         }
       } catch {
-        // Non-blocking when FCM google-services is not configured
+        // Non-blocking when FCM is not configured
       }
     })();
-  }, [partner]);
+
+    // Initial check + every 8s poll
+    checkForNewLeads();
+    const poll = setInterval(() => checkForNewLeads(), 8000);
+
+    // Check immediately when returning from background
+    const appSub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") checkForNewLeads();
+    });
+
+    // Wake popup immediately on push notification arrival or tap
+    const recvSub = Notifications.addNotificationReceivedListener((notif) => {
+      const dispId = Number(notif?.request?.content?.data?.dispatch_id || 0);
+      checkForNewLeads(dispId > 0 ? dispId : undefined);
+    });
+    const respSub = Notifications.addNotificationResponseReceivedListener((resp) => {
+      const dispId = Number(resp?.notification?.request?.content?.data?.dispatch_id || 0);
+      checkForNewLeads(dispId > 0 ? dispId : undefined);
+    });
+
+    return () => {
+      clearInterval(poll);
+      appSub.remove();
+      recvSub.remove();
+      respSub.remove();
+    };
+  }, [partner?.id, partner?.kyc_status, partner?.is_active]);
 
   if (booting) {
     return (
@@ -137,7 +192,15 @@ export default function App() {
             }}
           />
         )}
-        {activeTab === "leads" && <LeadsScreen onLeadAccepted={() => setActiveTab("jobs")} />}
+        {activeTab === "leads" && (
+          <LeadsScreen
+            onLeadAccepted={() => setActiveTab("jobs")}
+            onOpenLeadPopup={(leadItem) => {
+              dismissedDispatchIds.current.delete(Number(leadItem.dispatch_id));
+              setIncomingLead(leadItem);
+            }}
+          />
+        )}
         {activeTab === "jobs" && <JobsScreen />}
         {activeTab === "earnings" && <EarningsScreen />}
         {activeTab === "profile" && (
@@ -145,12 +208,32 @@ export default function App() {
             partner={partner}
             initialSection={profileSection}
             onLogout={() => {
+              setIncomingLead(null);
               setProfileSection("menu");
               setPartner(null);
             }}
           />
         )}
       </View>
+
+      {/* Samsung Incoming Call Style Lead Popup (Overlays Dashboard with Dimmed Backdrop) */}
+      <IncomingLeadPopup
+        lead={incomingLead}
+        onDismiss={() => {
+          if (incomingLead?.dispatch_id) {
+            dismissedDispatchIds.current.add(Number(incomingLead.dispatch_id));
+          }
+          setIncomingLead(null);
+        }}
+        onAccepted={(res) => {
+          setIncomingLead(null);
+          Alert.alert(
+            "Job Accepted!",
+            `Acceptance commission ₹${Number(res.acceptance_commission_deducted || 0).toFixed(2)} deducted. Wallet Balance: ₹${Number(res.wallet_balance || 0).toFixed(2)}`
+          );
+          setActiveTab("jobs");
+        }}
+      />
 
       {/* 5-Tab Bottom Navigation: Home | Leads | My Jobs | Earnings | Profile */}
       <View style={styles.bottomBar}>

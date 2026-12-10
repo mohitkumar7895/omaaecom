@@ -10,6 +10,7 @@ export interface PartnerSystemSettings {
   default_min_wallet_balance: number;
   allow_negative_wallet_balance: boolean;
   max_negative_wallet_limit: number;
+  visit_charge: number;
   google_review_qr_url: string | null;
   google_review_page_url: string | null;
   provider_geocoding: "MOCK" | "GOOGLE" | "NOMINATIM";
@@ -27,6 +28,7 @@ const DEFAULTS: PartnerSystemSettings = {
   default_min_wallet_balance: 500,
   allow_negative_wallet_balance: false,
   max_negative_wallet_limit: 0,
+  visit_charge: 149,
   google_review_qr_url: null,
   google_review_page_url: null,
   provider_geocoding: "MOCK",
@@ -49,6 +51,7 @@ export async function getPartnerSystemSettings(): Promise<PartnerSystemSettings>
       default_min_wallet_balance: Number(r.default_min_wallet_balance ?? DEFAULTS.default_min_wallet_balance),
       allow_negative_wallet_balance: Boolean(r.allow_negative_wallet_balance),
       max_negative_wallet_limit: Number(r.max_negative_wallet_limit ?? DEFAULTS.max_negative_wallet_limit),
+      visit_charge: Number(r.visit_charge ?? DEFAULTS.visit_charge),
       google_review_qr_url: r.google_review_qr_url || null,
       google_review_page_url: r.google_review_page_url || null,
       provider_geocoding: r.provider_geocoding || "MOCK",

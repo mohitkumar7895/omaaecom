@@ -41,6 +41,55 @@ export async function GET(req: NextRequest) {
       [pid]
     );
 
+    const [[cashStats]]: any = await pool.query(
+      `SELECT
+        COALESCE(SUM(CASE WHEN payment_mode = 'CASH' THEN amount ELSE 0 END), 0) AS cash_collected,
+        COALESCE(SUM(CASE WHEN payment_mode IN ('UPI','BANK_TRANSFER') THEN amount ELSE 0 END), 0) AS online_collected
+       FROM job_payments WHERE partner_id = ?`,
+      [pid]
+    );
+
+    // Real 6-month earnings & commission series from DB
+    const [invMonthly]: any = await pool.query(
+      `SELECT DATE_FORMAT(issued_at, '%Y-%m') AS ym, COALESCE(SUM(total_amount), 0) AS gross
+       FROM job_invoices
+       WHERE partner_id = ? AND issued_at >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 5 MONTH)
+       GROUP BY ym`,
+      [pid]
+    );
+    const [commMonthly]: any = await pool.query(
+      `SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, COALESCE(SUM(amount), 0) AS deductions
+       FROM partner_wallet_transactions
+       WHERE partner_id = ? AND direction = 'DEBIT'
+         AND created_at >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 5 MONTH)
+       GROUP BY ym`,
+      [pid]
+    );
+
+    const invMap: Record<string, number> = {};
+    for (const r of invMonthly || []) invMap[r.ym] = Number(r.gross || 0);
+    const commMap: Record<string, number> = {};
+    for (const r of commMonthly || []) commMap[r.ym] = Number(r.deductions || 0);
+
+    const monthLabels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const monthlySeries: { ym: string; label: string; earnings: number; deductions: number; net: number }[] = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const earnings = invMap[ym] || 0;
+      const deductions = commMap[ym] || 0;
+      monthlySeries.push({
+        ym,
+        label: monthLabels[d.getMonth()],
+        earnings,
+        deductions,
+        net: Math.max(0, earnings - deductions),
+      });
+    }
+
+    const thisMonth = monthlySeries[monthlySeries.length - 1] || { earnings: 0, deductions: 0, net: 0 };
+
     const balance = Number(pRow?.wallet_balance || 0);
     const minBalance =
       pRow?.min_wallet_balance_override !== null && pRow?.min_wallet_balance_override !== undefined
@@ -58,7 +107,13 @@ export async function GET(req: NextRequest) {
         total_completion_commission: Number(summary?.total_completion_commission || 0),
         total_recharged: Number(summary?.total_recharged || 0),
         total_refunded: Number(summary?.total_refunded || 0),
+        this_month_earnings: thisMonth.earnings,
+        this_month_deductions: thisMonth.deductions,
+        this_month_net: thisMonth.net,
+        cash_collected: Number(cashStats?.cash_collected || 0),
+        online_collected: Number(cashStats?.online_collected || 0),
       },
+      monthly_series: monthlySeries,
       transactions: (txns || []).map((t: any) => ({
         ...t,
         amount: Number(t.amount),

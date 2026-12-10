@@ -136,6 +136,8 @@ export async function dispatchLeadWave(
     ]);
   }
 
+  const expiresDate = new Date(Date.now() + settings.lead_accept_timeout_sec * 1000);
+
   const [batchRows]: any = await pool.query(
     `SELECT COALESCE(MAX(batch_no), 0) AS max_batch FROM lead_dispatches WHERE booking_id = ?`,
     [bookingId]
@@ -153,9 +155,6 @@ export async function dispatchLeadWave(
     targets = await findEligiblePartnersForBooking(booking, settings.lead_batch_size);
   }
 
-  const expiresDate = new Date(Date.now() + settings.lead_accept_timeout_sec * 1000);
-  const expiresAtSql = expiresDate.toISOString().slice(0, 19).replace("T", " ");
-
   const dispatchedPartnerIds: number[] = [];
 
   for (const partner of targets) {
@@ -167,13 +166,13 @@ export async function dispatchLeadWave(
     const [ins]: any = await pool.query(
       `INSERT INTO lead_dispatches
        (booking_id, partner_id, batch_no, dispatch_type, status, expires_at, push_status, created_by_admin_id)
-       VALUES (?, ?, ?, ?, 'PENDING', ?, 'QUEUED', ?)`,
+       VALUES (?, ?, ?, ?, 'PENDING', DATE_ADD(NOW(), INTERVAL ? SECOND), 'QUEUED', ?)`,
       [
         bookingId,
         partner.id,
         batchNo,
         options.manualPartnerId ? "MANUAL" : "AUTO",
-        expiresAtSql,
+        settings.lead_accept_timeout_sec,
         options.adminId ?? null,
       ]
     );

@@ -291,15 +291,28 @@ export default function ProfileScreen({
     );
   }
 
-  const menuItems: { label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void }[] = [
-    { label: "Availability Calendar, Slots & Holidays", icon: "calendar-outline", onPress: () => setSection("calendar") },
+  const group1: { label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void }[] = [
+    { label: "Availability Calendar & Holidays", icon: "calendar-outline", onPress: () => setSection("calendar") },
+    { label: "Purane Jobs / Service History", icon: "briefcase-outline", onPress: () => setSection("history") },
     { label: "Central Rate Card (Read-Only)", icon: "pricetags-outline", onPress: () => setSection("ratecard") },
-    { label: "Service & Booking History", icon: "time-outline", onPress: () => setSection("history") },
     { label: "Warranty History (45d / 90d)", icon: "shield-checkmark-outline", onPress: () => setSection("warranties") },
     { label: "Notification Center", icon: "notifications-outline", onPress: () => setSection("notifications") },
+  ];
+
+  const group2: { label: string; sub?: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void }[] = [
+    {
+      label: "Financial & KYC Details",
+      sub: `KYC: ${partner?.kyc_status || "PENDING"} • Bank & ID on file`,
+      icon: "card-outline",
+      onPress: () =>
+        Alert.alert(
+          "KYC & Bank Verification",
+          `Partner Code: ${partner?.partner_code}\nKYC Status: ${partner?.kyc_status}\nArea: ${partner?.service_area || "N/A"}\n\nContact OMAA Super Admin to update bank or identity documents.`
+        ),
+    },
     { label: "OMAA Company Google Review QR", icon: "qr-code-outline", onPress: () => setSection("qr") },
-    { label: "Help & Support (OMAA Operations)", icon: "headset-outline", onPress: () => Alert.alert("OMAA Support", "Contact Super Admin Operations Desk for customer coordination or wallet support.") },
-    { label: "Terms & Conditions", icon: "document-text-outline", onPress: () => Alert.alert("OMAA Partner Terms", "Customer phone privacy, live camera selfie verification, Admin OTP check, and central rate card compliance are mandatory.") },
+    { label: "Help Center / Support", icon: "help-circle-outline", onPress: () => Alert.alert("OMAA Support", "Call OMAA Operations Desk for customer coordination or wallet support.") },
+    { label: "Terms & Privacy Policy", icon: "document-text-outline", onPress: () => Alert.alert("OMAA Partner Terms", "Customer phone privacy, live camera selfie verification, Admin OTP check, and central rate card compliance are mandatory.") },
   ];
 
   return (
@@ -311,7 +324,7 @@ export default function ProfileScreen({
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{partner?.full_name}</Text>
-            <Text style={styles.sub}>{partner?.partner_code} • {partner?.mobile}</Text>
+            <Text style={styles.sub}>★ {Number(partner?.rating_avg || 5).toFixed(2)} • {partner?.partner_code}</Text>
           </View>
         </View>
         <View style={styles.kycPill}>
@@ -321,13 +334,30 @@ export default function ProfileScreen({
       </View>
 
       <View style={styles.card}>
-        {menuItems.map((m, idx) => (
-          <TouchableOpacity key={idx} style={[styles.menuRow, idx === menuItems.length - 1 && { borderBottomWidth: 0 }]} onPress={m.onPress}>
+        {group1.map((m, idx) => (
+          <TouchableOpacity key={idx} style={[styles.menuRow, idx === group1.length - 1 && { borderBottomWidth: 0 }]} onPress={m.onPress}>
             <View style={styles.menuLeft}>
               <View style={styles.menuIconWrap}>
                 <Ionicons name={m.icon} size={18} color={OMAA_THEME.brandBlue} />
               </View>
               <Text style={styles.menuText}>{m.label}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={OMAA_THEME.textMuted} />
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <View style={styles.card}>
+        {group2.map((m, idx) => (
+          <TouchableOpacity key={idx} style={[styles.menuRow, idx === group2.length - 1 && { borderBottomWidth: 0 }]} onPress={m.onPress}>
+            <View style={styles.menuLeft}>
+              <View style={styles.menuIconWrap}>
+                <Ionicons name={m.icon} size={18} color={OMAA_THEME.brandBlue} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.menuText}>{m.label}</Text>
+                {m.sub ? <Text style={{ fontSize: 11, color: OMAA_THEME.textSecondary, marginTop: 2 }}>{m.sub}</Text> : null}
+              </View>
             </View>
             <Ionicons name="chevron-forward" size={18} color={OMAA_THEME.textMuted} />
           </TouchableOpacity>

@@ -780,6 +780,10 @@ export default function PartnerOpsClient() {
               <label className="block text-xs font-semibold text-slate-600 mb-1">Max Negative Wallet Limit (₹)</label>
               <input type="number" value={settings.max_negative_wallet_limit} onChange={(e) => setSettings({ ...settings, max_negative_wallet_limit: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2 text-xs" />
             </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Lead Popup Visit Charge (₹)</label>
+              <input type="number" value={settings.visit_charge ?? 149} onChange={(e) => setSettings({ ...settings, visit_charge: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2 text-xs" />
+            </div>
             <div className="flex items-center pt-5">
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
                 <input type="checkbox" checked={Boolean(settings.allow_negative_wallet_balance)} onChange={(e) => setSettings({ ...settings, allow_negative_wallet_balance: e.target.checked })} />

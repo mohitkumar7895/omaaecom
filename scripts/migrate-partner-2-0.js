@@ -82,6 +82,7 @@ async function runMigration() {
       )
     `);
     await conn.query(`INSERT IGNORE INTO partner_system_settings (id) VALUES (1)`);
+    await addColumnIfMissing(conn, dbName, "partner_system_settings", "visit_charge", "DECIMAL(10, 2) NOT NULL DEFAULT 149.00");
 
     // 2. Partners, Categories, Documents, Devices
     await conn.query(`
