@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
 import { requireAdmin } from "@/lib/partner/auth";
 import { applyWalletTransaction } from "@/lib/partner/finance";
@@ -37,6 +38,115 @@ export async function GET(req: NextRequest) {
         documents: docsByPartner[Number(p.id)] || [],
       })),
     });
+  } catch (error: any) {
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+
+/**
+ * ADMIN CREATE PARTNER WITH KYC & DOCUMENTS
+ */
+export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if ("error" in auth) return auth.error;
+
+  try {
+    const body = await req.json();
+    const {
+      full_name,
+      mobile,
+      password,
+      service_area,
+      experience_years,
+      category_id,
+      doc_type,
+      doc_number,
+      doc_image,
+      auto_approve,
+    } = body;
+
+    const cleanMobile = String(mobile || "").replace(/\D/g, "").slice(-10);
+    if (!full_name?.trim() || cleanMobile.length !== 10 || !password || String(password).length < 4) {
+      return NextResponse.json(
+        { success: false, error: "Full name, 10-digit mobile, and password (min 4 chars) are required." },
+        { status: 400 }
+      );
+    }
+
+    const [existing]: any = await pool.query(`SELECT id FROM partners WHERE mobile = ? LIMIT 1`, [cleanMobile]);
+    if (existing?.length > 0) {
+      return NextResponse.json({ success: false, error: "Partner with this mobile already exists." }, { status: 409 });
+    }
+
+    const passwordHash = await bcrypt.hash(String(password), 10);
+    const partnerCode = `OMAA-${cleanMobile.slice(-4)}-${Math.floor(10 + Math.random() * 89)}`;
+    const approved = auto_approve !== false;
+    const kycStatus = approved ? "APPROVED" : "UNDER_REVIEW";
+
+    const [ins]: any = await pool.query(
+      `INSERT INTO partners (
+        partner_code, full_name, mobile, password_hash, service_area,
+        experience_years, kyc_status, is_active, is_available,
+        verified_by_admin_id, verified_at, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+      [
+        partnerCode,
+        full_name.trim(),
+        cleanMobile,
+        passwordHash,
+        (service_area || "Delhi NCR").trim(),
+        experience_years || "3-5 Years",
+        kycStatus,
+        approved ? 1 : 0,
+        approved ? 1 : 0,
+        approved ? auth.admin.adminId : null,
+      ]
+    );
+
+    const partnerId = Number(ins.insertId);
+
+    if (category_id && Number.isFinite(Number(category_id))) {
+      await pool.query(
+        `INSERT IGNORE INTO partner_categories (partner_id, category_id) VALUES (?, ?)`,
+        [partnerId, Number(category_id)]
+      );
+    }
+
+    if (doc_number || doc_image) {
+      await pool.query(
+        `INSERT INTO partner_documents (
+          partner_id, doc_type, doc_number, file_url, status, verified_by_admin_id, verified_at
+        ) VALUES (?, ?, ?, ?, ?, ?, NOW())`,
+        [
+          partnerId,
+          doc_type || "AADHAAR",
+          doc_number || null,
+          doc_image || null,
+          approved ? "APPROVED" : "PENDING",
+          approved ? auth.admin.adminId : null,
+        ]
+      ).catch(() => {});
+    }
+
+    await writeAuditLog({
+      actorType: "SUPER_ADMIN",
+      actorId: auth.admin.adminId,
+      action: "ADMIN_CREATED_PARTNER_KYC",
+      entityType: "partner",
+      entityId: partnerId,
+      newValues: { partnerCode, full_name, cleanMobile, service_area, kycStatus },
+      req,
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        partner_id: partnerId,
+        partner_code: partnerCode,
+        message: `Partner ${full_name} created (${kycStatus})`,
+      },
+      { status: 201 }
+    );
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

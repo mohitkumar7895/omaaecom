@@ -67,6 +67,19 @@ export default function PartnerOpsClient() {
     percentage_rate: "0",
   });
 
+  // New Partner with KYC form
+  const [newPartner, setNewPartner] = useState({
+    full_name: "",
+    mobile: "",
+    password: "",
+    service_area: "",
+    category_id: "",
+    experience_years: "3-5 Years",
+    doc_type: "AADHAAR",
+    doc_number: "",
+    auto_approve: true,
+  });
+
   // Broadcast announcement
   const [announcement, setAnnouncement] = useState({ title: "", message: "" });
 
@@ -107,6 +120,30 @@ export default function PartnerOpsClient() {
   useEffect(() => {
     loadAll();
   }, []);
+
+  const handleCreatePartner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/partner-ops/partners", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newPartner),
+    }).then((r) => r.json());
+    notify(res.success ? res.message : res.error);
+    if (res.success) {
+      setNewPartner({
+        full_name: "",
+        mobile: "",
+        password: "",
+        service_area: "",
+        category_id: "",
+        experience_years: "3-5 Years",
+        doc_type: "AADHAAR",
+        doc_number: "",
+        auto_approve: true,
+      });
+      loadAll();
+    }
+  };
 
   const handleSetPartnerHub = async (partner_id: number, currentArea?: string) => {
     const area = prompt("Enter Partner Location / Hub (e.g. Noida, Indirapuram, Delhi):", currentArea || "");
@@ -414,6 +451,40 @@ export default function PartnerOpsClient() {
             </button>
           </form>
 
+          <form onSubmit={handleCreatePartner} className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+            <h2 className="font-bold text-slate-900 flex items-center gap-2 text-sm">
+              <Users className="w-4 h-4 text-indigo-600" />
+              Add New Partner (With KYC & Documents)
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input placeholder="Partner Full Name *" required value={newPartner.full_name} onChange={(e) => setNewPartner({ ...newPartner, full_name: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <input placeholder="10-Digit Mobile *" required value={newPartner.mobile} onChange={(e) => setNewPartner({ ...newPartner, mobile: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <input placeholder="Login Password *" required value={newPartner.password} onChange={(e) => setNewPartner({ ...newPartner, password: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <input placeholder="Location / Hub (e.g. Noida) *" required value={newPartner.service_area} onChange={(e) => setNewPartner({ ...newPartner, service_area: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <select value={newPartner.category_id} onChange={(e) => setNewPartner({ ...newPartner, category_id: e.target.value })} className="border rounded-lg px-3 py-2 text-xs">
+                <option value="">Select Service Category</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              </select>
+              <input placeholder="Experience (e.g. 3-5 Years)" value={newPartner.experience_years} onChange={(e) => setNewPartner({ ...newPartner, experience_years: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <select value={newPartner.doc_type} onChange={(e) => setNewPartner({ ...newPartner, doc_type: e.target.value })} className="border rounded-lg px-3 py-2 text-xs">
+                <option value="AADHAAR">Aadhaar Card</option>
+                <option value="PAN">PAN Card</option>
+                <option value="DL">Driving License</option>
+                <option value="VOTER_ID">Voter ID</option>
+              </select>
+              <input placeholder="Document Number (Aadhaar / PAN)" value={newPartner.doc_number} onChange={(e) => setNewPartner({ ...newPartner, doc_number: e.target.value })} className="border rounded-lg px-3 py-2 text-xs md:col-span-2" />
+            </div>
+            <div className="flex items-center justify-between">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                <input type="checkbox" checked={newPartner.auto_approve} onChange={(e) => setNewPartner({ ...newPartner, auto_approve: e.target.checked })} />
+                Approve KYC immediately (Partner can login & receive leads right away)
+              </label>
+              <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold">
+                Create Partner
+              </button>
+            </div>
+          </form>
+
           <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-slate-50 text-slate-600 uppercase">
@@ -515,6 +586,40 @@ export default function PartnerOpsClient() {
               </label>
               <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold">
                 Create Phone Booking & Dispatch
+              </button>
+            </div>
+          </form>
+
+          <form onSubmit={handleCreatePartner} className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+            <h2 className="font-bold text-slate-900 flex items-center gap-2 text-sm">
+              <Users className="w-4 h-4 text-indigo-600" />
+              Add New Partner (With KYC & Documents)
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input placeholder="Partner Full Name *" required value={newPartner.full_name} onChange={(e) => setNewPartner({ ...newPartner, full_name: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <input placeholder="10-Digit Mobile *" required value={newPartner.mobile} onChange={(e) => setNewPartner({ ...newPartner, mobile: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <input placeholder="Login Password *" required value={newPartner.password} onChange={(e) => setNewPartner({ ...newPartner, password: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <input placeholder="Location / Hub (e.g. Noida) *" required value={newPartner.service_area} onChange={(e) => setNewPartner({ ...newPartner, service_area: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <select value={newPartner.category_id} onChange={(e) => setNewPartner({ ...newPartner, category_id: e.target.value })} className="border rounded-lg px-3 py-2 text-xs">
+                <option value="">Select Service Category</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              </select>
+              <input placeholder="Experience (e.g. 3-5 Years)" value={newPartner.experience_years} onChange={(e) => setNewPartner({ ...newPartner, experience_years: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <select value={newPartner.doc_type} onChange={(e) => setNewPartner({ ...newPartner, doc_type: e.target.value })} className="border rounded-lg px-3 py-2 text-xs">
+                <option value="AADHAAR">Aadhaar Card</option>
+                <option value="PAN">PAN Card</option>
+                <option value="DL">Driving License</option>
+                <option value="VOTER_ID">Voter ID</option>
+              </select>
+              <input placeholder="Document Number (Aadhaar / PAN)" value={newPartner.doc_number} onChange={(e) => setNewPartner({ ...newPartner, doc_number: e.target.value })} className="border rounded-lg px-3 py-2 text-xs md:col-span-2" />
+            </div>
+            <div className="flex items-center justify-between">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                <input type="checkbox" checked={newPartner.auto_approve} onChange={(e) => setNewPartner({ ...newPartner, auto_approve: e.target.checked })} />
+                Approve KYC immediately (Partner can login & receive leads right away)
+              </label>
+              <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold">
+                Create Partner
               </button>
             </div>
           </form>
@@ -745,6 +850,40 @@ export default function PartnerOpsClient() {
             <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold">
               Save Commission Rule
             </button>
+          </form>
+
+          <form onSubmit={handleCreatePartner} className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+            <h2 className="font-bold text-slate-900 flex items-center gap-2 text-sm">
+              <Users className="w-4 h-4 text-indigo-600" />
+              Add New Partner (With KYC & Documents)
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input placeholder="Partner Full Name *" required value={newPartner.full_name} onChange={(e) => setNewPartner({ ...newPartner, full_name: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <input placeholder="10-Digit Mobile *" required value={newPartner.mobile} onChange={(e) => setNewPartner({ ...newPartner, mobile: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <input placeholder="Login Password *" required value={newPartner.password} onChange={(e) => setNewPartner({ ...newPartner, password: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <input placeholder="Location / Hub (e.g. Noida) *" required value={newPartner.service_area} onChange={(e) => setNewPartner({ ...newPartner, service_area: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <select value={newPartner.category_id} onChange={(e) => setNewPartner({ ...newPartner, category_id: e.target.value })} className="border rounded-lg px-3 py-2 text-xs">
+                <option value="">Select Service Category</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              </select>
+              <input placeholder="Experience (e.g. 3-5 Years)" value={newPartner.experience_years} onChange={(e) => setNewPartner({ ...newPartner, experience_years: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <select value={newPartner.doc_type} onChange={(e) => setNewPartner({ ...newPartner, doc_type: e.target.value })} className="border rounded-lg px-3 py-2 text-xs">
+                <option value="AADHAAR">Aadhaar Card</option>
+                <option value="PAN">PAN Card</option>
+                <option value="DL">Driving License</option>
+                <option value="VOTER_ID">Voter ID</option>
+              </select>
+              <input placeholder="Document Number (Aadhaar / PAN)" value={newPartner.doc_number} onChange={(e) => setNewPartner({ ...newPartner, doc_number: e.target.value })} className="border rounded-lg px-3 py-2 text-xs md:col-span-2" />
+            </div>
+            <div className="flex items-center justify-between">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                <input type="checkbox" checked={newPartner.auto_approve} onChange={(e) => setNewPartner({ ...newPartner, auto_approve: e.target.checked })} />
+                Approve KYC immediately (Partner can login & receive leads right away)
+              </label>
+              <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold">
+                Create Partner
+              </button>
+            </div>
           </form>
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
