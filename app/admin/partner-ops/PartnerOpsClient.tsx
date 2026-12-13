@@ -18,6 +18,7 @@ import {
   Percent,
   QrCode,
   Activity,
+  Sparkles,
 } from "lucide-react";
 
 type TabId =
@@ -305,19 +306,23 @@ export default function PartnerOpsClient() {
   ];
 
   return (
-    <div className="p-6 max-w-[1440px] mx-auto space-y-6 font-sans text-sm">
+    <div className="p-4 md:p-6 max-w-[1440px] mx-auto space-y-6 font-sans text-sm bg-slate-50/60 min-h-screen">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl bg-gradient-to-r from-[#2E3192] via-[#25287A] to-[#1E2266] text-white p-5 md:p-6 shadow-md flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">OMAA Partner App 2.0 — Super Admin Control Center</h1>
-          <p className="text-slate-500 text-xs mt-1">
-            Unified control for Partner KYC, Phone Bookings, Auto/Manual Lead Dispatch, GPS/Selfie Audit, Admin OTP, Central Rate Card Estimates, Commissions, Wallet & Google Review QR.
+          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold tracking-wide uppercase mb-2">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+            OMAA Partner App 2.0
+          </div>
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Super Admin Control Center</h1>
+          <p className="text-indigo-100/90 text-xs mt-1 max-w-3xl">
+            Unified control for Partner KYC, Location/Hub Lead Dispatch, Phone Bookings, GPS/Selfie Audit, Admin OTP, Central Rate Card Estimates, Commissions, Wallet & Google Review QR.
           </p>
         </div>
         <button
           onClick={loadAll}
           disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold shadow-sm transition disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           Refresh Live Data
@@ -325,14 +330,14 @@ export default function PartnerOpsClient() {
       </div>
 
       {toast && (
-        <div className="bg-indigo-600 text-white px-4 py-3 rounded-xl font-medium shadow-lg flex items-center justify-between">
+        <div className="bg-[#2E3192] text-white px-4 py-3 rounded-xl font-medium shadow-lg flex items-center justify-between border border-indigo-400/30">
           <span>{toast}</span>
-          <button onClick={() => setToast(null)} className="text-xs underline">Dismiss</button>
+          <button onClick={() => setToast(null)} className="text-xs underline text-indigo-100 hover:text-white">Dismiss</button>
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-sm flex flex-wrap gap-1.5">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -340,10 +345,10 @@ export default function PartnerOpsClient() {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
                 active
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                  ? "bg-[#2E3192] text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
               <Icon className="w-4 h-4" />
