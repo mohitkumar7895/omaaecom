@@ -54,6 +54,7 @@ export default function PartnerOpsClient() {
     time_slot: "Afternoon (12:00 PM - 4:00 PM)",
     customer_problem: "",
     admin_instructions: "",
+    hub_area: "",
     auto_dispatch: true,
   });
 
@@ -106,6 +107,18 @@ export default function PartnerOpsClient() {
   useEffect(() => {
     loadAll();
   }, []);
+
+  const handleSetPartnerHub = async (partner_id: number, currentArea?: string) => {
+    const area = prompt("Enter Partner Location / Hub (e.g. Noida, Indirapuram, Delhi):", currentArea || "");
+    if (!area || !area.trim()) return;
+    const res = await fetch("/api/admin/partner-ops/partners", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "UPDATE_SERVICE_AREA", partner_id, service_area: area.trim() }),
+    }).then((r) => r.json());
+    notify(res.success ? res.message : res.error);
+    loadAll();
+  };
 
   const handleKyc = async (partner_id: number, kyc_status: string) => {
     const res = await fetch("/api/admin/partner-ops/partners", {
@@ -422,7 +435,16 @@ export default function PartnerOpsClient() {
                     </td>
                     <td className="p-3">
                       <div className="font-medium">{p.category_names || "All"}</div>
-                      <div className="text-slate-500">{p.service_area || p.address}</div>
+                      <div className="text-slate-500 flex items-center gap-2">
+                        <span>{p.service_area || p.address}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleSetPartnerHub(p.id, p.service_area)}
+                          className="text-[10px] px-1.5 py-0.5 bg-indigo-50 text-indigo-700 rounded border border-indigo-200 hover:bg-indigo-100"
+                        >
+                          Set Hub
+                        </button>
+                      </div>
                     </td>
                     <td className="p-3">
                       <span className={`px-2 py-1 rounded-full font-bold text-[11px] ${
@@ -473,6 +495,18 @@ export default function PartnerOpsClient() {
               <input placeholder="Time Slot" value={phoneForm.time_slot} onChange={(e) => setPhoneForm({ ...phoneForm, time_slot: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
               <input placeholder="Customer Problem" value={phoneForm.customer_problem} onChange={(e) => setPhoneForm({ ...phoneForm, customer_problem: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
               <input placeholder="Admin Instructions for Partner" value={phoneForm.admin_instructions} onChange={(e) => setPhoneForm({ ...phoneForm, admin_instructions: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <input
+                list="omaa-hub-list"
+                placeholder="Location / Hub (e.g. Noida, Indirapuram)"
+                value={phoneForm.hub_area}
+                onChange={(e) => setPhoneForm({ ...phoneForm, hub_area: e.target.value })}
+                className="border rounded-lg px-3 py-2 text-xs"
+              />
+              <datalist id="omaa-hub-list">
+                {Array.from(new Set(partners.map((p) => p.service_area).filter(Boolean))).map((area: any) => (
+                  <option key={area} value={area} />
+                ))}
+              </datalist>
             </div>
             <div className="flex items-center justify-between">
               <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">

@@ -23,7 +23,11 @@ function classifyTimeSlot(timeSlot: string | null | undefined): "morning" | "aft
  * 5. Daily Max Jobs check
  * 6. Not already dispatched for this booking
  */
-export async function findEligiblePartnersForBooking(booking: any, limit: number): Promise<any[]> {
+export async function findEligiblePartnersForBooking(
+  booking: any,
+  limit: number,
+  hubArea?: string
+): Promise<any[]> {
   const bookingDate = booking.booking_date
     ? String(booking.booking_date).slice(0, 10)
     : new Date().toISOString().slice(0, 10);
@@ -72,7 +76,10 @@ export async function findEligiblePartnersForBooking(booking: any, limit: number
   const custLat = booking.customer_lat !== null && booking.customer_lat !== undefined ? Number(booking.customer_lat) : null;
   const custLng = booking.customer_lng !== null && booking.customer_lng !== undefined ? Number(booking.customer_lng) : null;
 
-  const filtered = (candidates || [])
+  const normalizedHub = (hubArea || "").trim().toLowerCase();
+  const addressLower = String(booking.address || "").toLowerCase();
+
+  const mapped = (candidates || [])
     .filter((p: any) => {
       if (Number(p.booked_today_count || 0) >= Number(p.max_daily_jobs || 5)) {
         return false;
@@ -94,23 +101,41 @@ export async function findEligiblePartnersForBooking(booking: any, limit: number
       if (custLat !== null && custLng !== null && pLat !== null && pLng !== null) {
         distanceKm = haversineMeters(custLat, custLng, Number(pLat), Number(pLng)) / 1000;
       }
-      return { ...p, distanceKm };
-    })
+      const pArea = String(p.service_area || "").trim().toLowerCase();
+      const hubMatched = normalizedHub
+        ? pArea.includes(normalizedHub) || normalizedHub.includes(pArea)
+        : Boolean(pArea && addressLower.includes(pArea));
+      return { ...p, distanceKm, hubMatched };
+    });
+
+  // If Admin explicitly selected a Location/Hub, filter to partners in that Hub
+  if (normalizedHub) {
+    const hubOnly = mapped
+      .filter((p: any) => p.hubMatched)
+      .sort((a: any, b: any) => a.distanceKm - b.distanceKm || Number(b.rating_avg) - Number(a.rating_avg));
+    if (hubOnly.length > 0) return hubOnly.slice(0, limit);
+  }
+
+  // Otherwise prioritize partners whose service_area matches booking address, then GPS radius
+  const filtered = mapped
     .filter((p: any) => {
       const radiusKm = Number(p.service_radius_km || 25);
-      return p.distanceKm <= radiusKm || custLat === null;
+      return p.hubMatched || p.distanceKm <= radiusKm || custLat === null;
     })
-    .sort((a: any, b: any) => a.distanceKm - b.distanceKm || Number(b.rating_avg) - Number(a.rating_avg));
+    .sort((a: any, b: any) => {
+      if (a.hubMatched !== b.hubMatched) return a.hubMatched ? -1 : 1;
+      return a.distanceKm - b.distanceKm || Number(b.rating_avg) - Number(a.rating_avg);
+    });
 
   return filtered.slice(0, limit);
 }
 
 /**
- * Dispatches a lead wave (Automatic to 2-3 eligible partners OR Manual to a specific partner).
+ * Dispatches a lead wave (Automatic to 2-3 eligible partners OR by Location/Hub OR Manual to a specific partner).
  */
 export async function dispatchLeadWave(
   bookingId: number,
-  options: { manualPartnerId?: number; adminId?: number | null } = {}
+  options: { manualPartnerId?: number; hubArea?: string; adminId?: number | null } = {}
 ): Promise<{ dispatchedCount: number; partnerIds: number[]; expiresAt: string; batchNo: number }> {
   const settings = await getPartnerSystemSettings();
 
@@ -152,7 +177,7 @@ export async function dispatchLeadWave(
     if (!pRows || pRows.length === 0) throw new Error("Selected partner not found");
     targets = pRows;
   } else {
-    targets = await findEligiblePartnersForBooking(booking, settings.lead_batch_size);
+    targets = await findEligiblePartnersForBooking(booking, settings.lead_batch_size, options.hubArea);
   }
 
   const dispatchedPartnerIds: number[] = [];

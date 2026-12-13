@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
       customer_lng,
       auto_dispatch,
       manual_partner_id,
+      hub_area,
     } = body;
 
     if (!customer_name || !mobile || !address) {
@@ -116,7 +117,10 @@ export async function POST(req: NextRequest) {
         adminId: auth.admin.adminId,
       });
     } else if (auto_dispatch !== false) {
-      dispatchResult = await dispatchLeadWave(bookingId, { adminId: auth.admin.adminId });
+      dispatchResult = await dispatchLeadWave(bookingId, {
+        hubArea: hub_area ? String(hub_area).trim() : undefined,
+        adminId: auth.admin.adminId,
+      });
     }
 
     await writeAuditLog({

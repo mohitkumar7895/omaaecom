@@ -81,6 +81,24 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Valid partner_id is required" }, { status: 400 });
     }
 
+    if (action === "UPDATE_SERVICE_AREA") {
+      const area = String(body.service_area || "").trim();
+      if (!area) {
+        return NextResponse.json({ success: false, error: "Location / Hub name is required" }, { status: 400 });
+      }
+      await pool.query(`UPDATE partners SET service_area = ? WHERE id = ?`, [area, pid]);
+      await writeAuditLog({
+        actorType: "SUPER_ADMIN",
+        actorId: auth.admin.adminId,
+        action: "PARTNER_SERVICE_AREA_UPDATED",
+        entityType: "partner",
+        entityId: pid,
+        newValues: { service_area: area },
+        req,
+      });
+      return NextResponse.json({ success: true, message: `Partner Location/Hub updated to ${area}` });
+    }
+
     if (action === "KYC_DECISION") {
       const status = String(body.kyc_status || "").toUpperCase();
       if (!["APPROVED", "REJECTED", "SUSPENDED", "UNDER_REVIEW"].includes(status)) {
