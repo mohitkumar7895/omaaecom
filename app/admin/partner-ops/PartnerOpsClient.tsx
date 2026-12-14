@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import LocationHierarchyTab from "./LocationHierarchyTab";
 import {
   Users,
   PhoneCall,
@@ -29,7 +30,8 @@ type TabId =
   | "payments"
   | "selfies"
   | "commissions"
-  | "settings";
+  | "settings"
+  | "locations";
 
 export default function PartnerOpsClient() {
   const [tab, setTab] = useState<TabId>("overview");
@@ -303,6 +305,7 @@ export default function PartnerOpsClient() {
     { id: "selfies", label: "Selfie & Liveness", icon: Camera },
     { id: "commissions", label: "Commissions", icon: Percent },
     { id: "settings", label: "GPS, Timers, Warranty & QR", icon: Settings },
+    { id: "locations", label: "Location Hierarchy", icon: MapPin },
   ];
 
   return (
@@ -1006,6 +1009,8 @@ export default function PartnerOpsClient() {
           </button>
         </form>
       )}
+
+      {tab === "locations" && <LocationHierarchyTab onNotify={notify} />}
     </div>
   );
 }
