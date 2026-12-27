@@ -91,6 +91,7 @@ export default function Sidebar() {
 
   const partnerItems = [
     { name: "Partner App 2.0 Ops", icon: <Sparkles className="w-[18px] h-[18px]" />, href: "/admin/partner-ops" },
+    { name: "OC Partner Admin", icon: <Sparkles className="w-[18px] h-[18px]" />, href: "/oc-partner-admin.html" },
     { name: "KYC Approvals", icon: <Users className="w-[18px] h-[18px]" />, href: "/admin/kyc" },
   ];
 
