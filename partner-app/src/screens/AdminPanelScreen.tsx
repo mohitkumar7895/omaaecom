@@ -13,21 +13,23 @@ import {
   Linking,
   Platform,
   StatusBar as RNStatusBar,
-  ActivityIndicator,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { Ionicons } from "@expo/vector-icons";
 import { adminRequest, getAdminToken, setAdminCache, setAdminToken } from "../api/adminClient";
 
 const OC = {
-  bg: "#f6f6fb",
+  bg: "#f4f6fb",
   card: "#ffffff",
-  ink: "#262626",
-  muted: "#5f6673",
-  line: "#d6d8ee",
+  ink: "#1e293b",
+  muted: "#64748b",
+  line: "#e2e8f0",
   brand: "#33399f",
-  tint: "#eeeff9",
-  green: "#1b7a43",
-  red: "#b23327",
+  brandDark: "#24287a",
+  tint: "#eef0ff",
+  green: "#10b981",
+  greenDark: "#059669",
+  red: "#ef4444",
   white: "#ffffff",
 };
 
@@ -44,19 +46,19 @@ type TabName =
   | "Alerts"
   | "Settings";
 
-const TABS: TabName[] = [
-  "Dashboard",
-  "Bookings",
-  "Partners",
-  "Estimates",
-  "Payments",
-  "Wallet",
-  "Alerts",
-  "Settings",
+const TABS: { name: TabName; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { name: "Dashboard", icon: "grid-outline" },
+  { name: "Bookings", icon: "calendar-outline" },
+  { name: "Partners", icon: "people-outline" },
+  { name: "Estimates", icon: "document-text-outline" },
+  { name: "Payments", icon: "card-outline" },
+  { name: "Wallet", icon: "wallet-outline" },
+  { name: "Alerts", icon: "notifications-outline" },
+  { name: "Settings", icon: "settings-outline" },
 ];
 
 export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => void }) {
-  const [loggingIn, setLoggingIn] = useState(true);
+  const [syncing, setSyncing] = useState(true);
   const [tab, setTab] = useState<TabName>("Dashboard");
   const [refreshing, setRefreshing] = useState(false);
 
@@ -88,8 +90,8 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
     doc_number: "",
   });
 
-  const loadAll = async () => {
-    setRefreshing(true);
+  const loadAll = async (silent = false) => {
+    if (!silent) setRefreshing(true);
     try {
       const [ov, pt, bk, es, py, st] = await Promise.all([
         adminRequest("/admin/partner-ops/overview"),
@@ -105,14 +107,16 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
       if (es?.success) setEstimates(es.estimates || []);
       if (py?.success) setPayments(py.payments || []);
       if (st?.success) setSettings(st.settings);
-    } catch (e: any) {
-      Alert.alert("Sync Error", e.message || "Could not load admin data");
+    } catch {
+      // Silent retryable state; no intrusive popup
     } finally {
       setRefreshing(false);
+      setSyncing(false);
     }
   };
 
   useEffect(() => {
+    // Instant UI boot: authenticate & fetch in background without blocking screen
     (async () => {
       try {
         let tok = await getAdminToken();
@@ -129,24 +133,13 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
           }
         }
         if (tok) {
-          await loadAll();
+          await loadAll(true);
         }
-      } catch (e: any) {
-        Alert.alert("Admin Login Error", e.message || "Failed to connect to server");
-      } finally {
-        setLoggingIn(false);
+      } catch {
+        setSyncing(false);
       }
     })();
   }, []);
-
-  if (loggingIn) {
-    return (
-      <View style={styles.loadingWrap}>
-        <ActivityIndicator size="large" color="#fff" />
-        <Text style={styles.loadingText}>Signing into OC Partner Admin...</Text>
-      </View>
-    );
-  }
 
   const s = overview?.summary || {};
   const logs: any[] = overview?.recent_logs || [];
@@ -287,9 +280,13 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
 
       <View style={styles.header}>
         <Image source={require("../../assets/logoomaa.webp")} style={styles.headerLogo} resizeMode="contain" />
-        <Text style={styles.headerTitle}>OC Partner Admin</Text>
-        <TouchableOpacity style={styles.headerBtn} onPress={loadAll}>
-          <Text style={styles.headerBtnText}>Refresh</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>OC Partner Admin</Text>
+          <Text style={styles.headerSub}>{syncing ? "Syncing live data..." : "Super Admin • Live"}</Text>
+        </View>
+        <TouchableOpacity style={styles.headerBtn} onPress={() => loadAll()}>
+          <Ionicons name="refresh" size={14} color={OC.brand} />
+          <Text style={styles.headerBtnText}>Sync</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.headerBtn}
@@ -298,21 +295,23 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
             onExitAdmin();
           }}
         >
+          <Ionicons name="swap-horizontal" size={14} color={OC.brand} />
           <Text style={styles.headerBtnText}>Partner</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.navWrap}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 6 }}>
           {TABS.map((t) => {
-            const active = tab === t;
+            const active = tab === t.name;
             return (
               <TouchableOpacity
-                key={t}
-                onPress={() => setTab(t)}
+                key={t.name}
+                onPress={() => setTab(t.name)}
                 style={[styles.navTab, active && styles.navTabActive]}
               >
-                <Text style={[styles.navTabText, active && styles.navTabTextActive]}>{t}</Text>
+                <Ionicons name={t.icon} size={15} color={active ? OC.brand : OC.muted} />
+                <Text style={[styles.navTabText, active && styles.navTabTextActive]}>{t.name}</Text>
               </TouchableOpacity>
             );
           })}
@@ -321,7 +320,8 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
 
       <ScrollView
         style={styles.main}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadAll} />}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAll()} />}
       >
         {tab === "Dashboard" && (
           <View>
@@ -333,17 +333,20 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
                   setShowBookingForm(true);
                 }}
               >
-                <Text style={styles.btnPrimaryText}>New booking</Text>
+                <Ionicons name="add-circle-outline" size={16} color="#fff" />
+                <Text style={styles.btnPrimaryText}>New Booking</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.btnOutline} onPress={() => setTab("Partners")}>
+                <Ionicons name="people-outline" size={16} color={OC.brand} />
                 <Text style={styles.btnOutlineText}>Partners</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.btnOutline} onPress={() => setTab("Settings")}>
+                <Ionicons name="settings-outline" size={16} color={OC.brand} />
                 <Text style={styles.btnOutlineText}>Settings</Text>
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.secTitle}>Needs your attention</Text>
+            <Text style={styles.secTitle}>Needs Your Attention</Text>
             <View style={styles.grid}>
               <TouchableOpacity style={styles.tile} onPress={() => setTab("Bookings")}>
                 <Text style={styles.muted}>Awaiting Admin OTP</Text>
@@ -365,26 +368,32 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.secTitle}>Money</Text>
+            <Text style={styles.secTitle}>Money & Commissions</Text>
             <View style={styles.grid}>
               <View style={styles.tile}>
                 <Text style={styles.muted}>Acceptance Comm.</Text>
-                <Text style={styles.bigNum}>₹{Number(s.total_acceptance_comm || 0).toFixed(0)}</Text>
+                <Text style={[styles.bigNum, { color: OC.greenDark }]}>
+                  ₹{Number(s.total_acceptance_comm || 0).toFixed(0)}
+                </Text>
               </View>
               <View style={styles.tile}>
                 <Text style={styles.muted}>Completion Comm.</Text>
-                <Text style={styles.bigNum}>₹{Number(s.total_completion_comm || 0).toFixed(0)}</Text>
+                <Text style={[styles.bigNum, { color: OC.greenDark }]}>
+                  ₹{Number(s.total_completion_comm || 0).toFixed(0)}
+                </Text>
               </View>
             </View>
 
-            <Text style={styles.secTitle}>Recent activity</Text>
+            <Text style={styles.secTitle}>Recent Activity</Text>
             <View style={styles.card}>
               {logs.slice(0, 6).map((l, idx) => (
                 <Text key={idx} style={styles.logLine}>
                   • {l.action} ({l.actor_type})
                 </Text>
               ))}
-              {logs.length === 0 && <Text style={styles.muted}>No activity yet.</Text>}
+              {logs.length === 0 && (
+                <Text style={styles.muted}>{syncing ? "Loading recent activity..." : "No activity yet."}</Text>
+              )}
             </View>
           </View>
         )}
@@ -392,11 +401,12 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
         {tab === "Bookings" && (
           <View>
             <TouchableOpacity
-              style={[styles.btnPrimary, { marginBottom: 12 }]}
+              style={[styles.btnPrimary, { marginBottom: 12, justifyContent: "center" }]}
               onPress={() => setShowBookingForm(!showBookingForm)}
             >
+              <Ionicons name={showBookingForm ? "close-circle-outline" : "add-circle-outline"} size={17} color="#fff" />
               <Text style={styles.btnPrimaryText}>
-                {showBookingForm ? "Close Booking Form" : "+ New Phone Booking"}
+                {showBookingForm ? "Close Booking Form" : "New Phone Booking"}
               </Text>
             </TouchableOpacity>
 
@@ -434,7 +444,7 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
                   value={bf.customer_problem}
                   onChangeText={(v) => setBf({ ...bf, customer_problem: v })}
                 />
-                <TouchableOpacity style={styles.btnPrimary} onPress={handleCreateBooking}>
+                <TouchableOpacity style={[styles.btnPrimary, { justifyContent: "center" }]} onPress={handleCreateBooking}>
                   <Text style={styles.btnPrimaryText}>Save & Send to Partners</Text>
                 </TouchableOpacity>
               </View>
@@ -458,7 +468,7 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
                   </Text>
                 )}
                 {b.active_otp && (
-                  <Text style={{ color: OC.green, fontWeight: "700", marginTop: 4 }}>
+                  <Text style={{ color: OC.greenDark, fontWeight: "700", marginTop: 4 }}>
                     Active OTP: {b.active_otp}
                   </Text>
                 )}
@@ -479,6 +489,7 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
                       )
                     }
                   >
+                    <Ionicons name="navigate-outline" size={14} color={OC.brand} />
                     <Text style={styles.btnOutlineText}>Directions</Text>
                   </TouchableOpacity>
                 </View>
@@ -490,11 +501,12 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
         {tab === "Partners" && (
           <View>
             <TouchableOpacity
-              style={[styles.btnPrimary, { marginBottom: 12 }]}
+              style={[styles.btnPrimary, { marginBottom: 12, justifyContent: "center" }]}
               onPress={() => setShowPartnerForm(!showPartnerForm)}
             >
+              <Ionicons name={showPartnerForm ? "close-circle-outline" : "person-add-outline"} size={17} color="#fff" />
               <Text style={styles.btnPrimaryText}>
-                {showPartnerForm ? "Close Partner Form" : "+ Register Partner (With KYC)"}
+                {showPartnerForm ? "Close Partner Form" : "Register Partner (With KYC)"}
               </Text>
             </TouchableOpacity>
 
@@ -532,7 +544,7 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
                   value={pf.doc_number}
                   onChangeText={(v) => setPf({ ...pf, doc_number: v })}
                 />
-                <TouchableOpacity style={styles.btnPrimary} onPress={handleCreatePartner}>
+                <TouchableOpacity style={[styles.btnPrimary, { justifyContent: "center" }]} onPress={handleCreatePartner}>
                   <Text style={styles.btnPrimaryText}>Create Partner</Text>
                 </TouchableOpacity>
               </View>
@@ -743,7 +755,7 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
                 setSettings({ ...settings, default_parts_warranty_days: Number(v) || 90 })
               }
             />
-            <TouchableOpacity style={styles.btnPrimary} onPress={handleSaveSettings}>
+            <TouchableOpacity style={[styles.btnPrimary, { justifyContent: "center" }]} onPress={handleSaveSettings}>
               <Text style={styles.btnPrimaryText}>Save Settings</Text>
             </TouchableOpacity>
           </View>
@@ -756,18 +768,6 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
 }
 
 const styles = StyleSheet.create({
-  loadingWrap: {
-    flex: 1,
-    backgroundColor: OC.brand,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 12,
-  },
-  loadingText: {
-    color: "#fff",
-    fontSize: 15,
-    fontWeight: "600",
-  },
   safe: {
     flex: 1,
     backgroundColor: OC.bg,
@@ -779,25 +779,32 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
   headerLogo: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     backgroundColor: "#fff",
-    borderRadius: 8,
+    borderRadius: 10,
   },
   headerTitle: {
     color: "#fff",
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "700",
-    flex: 1,
+  },
+  headerSub: {
+    color: "#c7d2fe",
+    fontSize: 11,
+    fontWeight: "500",
   },
   headerBtn: {
     backgroundColor: "#fff",
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
   headerBtnText: {
     color: OC.brand,
@@ -810,8 +817,11 @@ const styles = StyleSheet.create({
     borderBottomColor: OC.line,
   },
   navTab: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
   },
   navTabActive: {
     borderBottomWidth: 3,
@@ -820,7 +830,7 @@ const styles = StyleSheet.create({
   navTabText: {
     color: OC.muted,
     fontWeight: "600",
-    fontSize: 14,
+    fontSize: 13,
   },
   navTabTextActive: {
     color: OC.brand,
@@ -830,10 +840,10 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   secTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "700",
     color: OC.ink,
-    marginTop: 14,
+    marginTop: 16,
     marginBottom: 8,
   },
   grid: {
@@ -846,12 +856,16 @@ const styles = StyleSheet.create({
     backgroundColor: OC.card,
     borderWidth: 1,
     borderColor: OC.line,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 14,
+    padding: 14,
+    shadowColor: "#1e293b",
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   bigNum: {
     fontSize: 24,
-    fontWeight: "700",
+    fontWeight: "800",
     color: OC.brand,
     marginTop: 4,
   },
@@ -859,9 +873,13 @@ const styles = StyleSheet.create({
     backgroundColor: OC.card,
     borderWidth: 1,
     borderColor: OC.line,
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 14,
     marginBottom: 10,
+    shadowColor: "#1e293b",
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   cardTop: {
     flexDirection: "row",
@@ -880,7 +898,7 @@ const styles = StyleSheet.create({
     color: OC.brand,
     fontSize: 11,
     fontWeight: "700",
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: 12,
   },
@@ -901,10 +919,12 @@ const styles = StyleSheet.create({
   },
   btnPrimary: {
     backgroundColor: OC.brand,
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    borderRadius: 10,
+    paddingHorizontal: 13,
     paddingVertical: 10,
+    flexDirection: "row",
     alignItems: "center",
+    gap: 5,
   },
   btnPrimaryText: {
     color: "#fff",
@@ -915,10 +935,12 @@ const styles = StyleSheet.create({
     backgroundColor: OC.card,
     borderWidth: 1,
     borderColor: OC.brand,
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    borderRadius: 10,
+    paddingHorizontal: 13,
     paddingVertical: 10,
+    flexDirection: "row",
     alignItems: "center",
+    gap: 5,
   },
   btnOutlineText: {
     color: OC.brand,
@@ -926,24 +948,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   btnGreen: {
-    backgroundColor: OC.green,
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    backgroundColor: OC.greenDark,
+    borderRadius: 10,
+    paddingHorizontal: 13,
     paddingVertical: 10,
     alignItems: "center",
   },
   btnRed: {
     backgroundColor: OC.red,
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    borderRadius: 10,
+    paddingHorizontal: 13,
     paddingVertical: 10,
     alignItems: "center",
   },
   input: {
     borderWidth: 1,
     borderColor: OC.line,
-    borderRadius: 8,
-    padding: 10,
+    borderRadius: 10,
+    padding: 11,
     fontSize: 14,
     marginBottom: 8,
     color: OC.ink,
