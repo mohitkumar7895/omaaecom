@@ -92,13 +92,25 @@ export default function AuthScreen({
 
     setLoading(true);
     try {
+      const cleanEmail = email.trim().toLowerCase();
+      if (loginMethod === "email" && cleanEmail === "admin@omaacompany.com") {
+        if (password !== "OmaaAdmin@2026") {
+          setErrorBanner("Incorrect admin password.");
+          setLoading(false);
+          return;
+        }
+        onOpenAdmin?.();
+        setLoading(false);
+        return;
+      }
+
       const res = await apiRequest("/partner/auth/login", {
         method: "POST",
         auth: false,
         body:
           loginMethod === "mobile"
             ? { mobile: mobile.replace(/\D/g, ""), password }
-            : { email: email.trim().toLowerCase(), password },
+            : { email: cleanEmail, password },
       });
       await setPartnerToken(res.token);
       onAuthenticated(res.partner);
@@ -199,25 +211,6 @@ export default function AuthScreen({
             <Ionicons name="log-in-outline" size={18} color={OMAA_THEME.brandBlue} />
             <Text style={styles.outlineBtnText}>Partner Login</Text>
           </TouchableOpacity>
-
-          {onOpenAdmin && (
-            <TouchableOpacity
-              style={{
-                marginTop: 12,
-                paddingVertical: 12,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: "#33399f",
-                backgroundColor: "#eeeff9",
-                alignItems: "center",
-              }}
-              onPress={onOpenAdmin}
-            >
-              <Text style={{ color: "#33399f", fontWeight: "700", fontSize: 13 }}>
-                OC Partner Admin (Auto Login)
-              </Text>
-            </TouchableOpacity>
-          )}
         </ScrollView>
       </View>
     );
@@ -226,7 +219,7 @@ export default function AuthScreen({
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={styles.topWaveSmall} />
       <ScrollView
