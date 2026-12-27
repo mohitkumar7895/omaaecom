@@ -58,9 +58,9 @@ export async function POST(req: NextRequest) {
       hub_area,
     } = body;
 
-    if (!customer_name || !mobile || !address) {
+    if (!customer_name || !address) {
       return NextResponse.json(
-        { success: false, error: "Customer name, mobile, and address are required." },
+        { success: false, error: "Customer name and address are required." },
         { status: 400 }
       );
     }
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
         orderId,
         category_id ? Number(category_id) : null,
         customer_name,
-        String(mobile).replace(/\D/g, "").slice(-10),
+        mobile ? String(mobile).replace(/\D/g, "").slice(-10) : "",
         address,
         resolvedCategoryTitle,
         dateVal,

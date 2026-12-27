@@ -51,7 +51,7 @@ export default function HomeScreen({
     }
   };
 
-  if (partner?.kyc_status !== "APPROVED" || !partner?.is_active) {
+  if (false && (partner?.kyc_status !== "APPROVED" || !partner?.is_active)) {
     return (
       <ScrollView
         style={styles.container}

@@ -567,7 +567,7 @@ export default function PartnerOpsClient() {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <input placeholder="Customer Name *" required value={phoneForm.customer_name} onChange={(e) => setPhoneForm({ ...phoneForm, customer_name: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
-              <input placeholder="Customer Mobile (Hidden from Partner) *" required value={phoneForm.mobile} onChange={(e) => setPhoneForm({ ...phoneForm, mobile: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
+              <input placeholder="Customer Mobile (Optional, Hidden from Partner)" value={phoneForm.mobile} onChange={(e) => setPhoneForm({ ...phoneForm, mobile: e.target.value })} className="border rounded-lg px-3 py-2 text-xs" />
               <select value={phoneForm.category_id} onChange={(e) => setPhoneForm({ ...phoneForm, category_id: e.target.value })} className="border rounded-lg px-3 py-2 text-xs">
                 <option value="">Select Service Category</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}

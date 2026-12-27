@@ -9,6 +9,7 @@ import {
   StatusBar as RNStatusBar,
   AppState,
   Alert,
+  BackHandler,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
@@ -45,6 +46,32 @@ export default function App() {
 
   const [incomingLead, setIncomingLead] = useState<any | null>(null);
   const dismissedDispatchIds = useRef<Set<number>>(new Set());
+
+  // Android Hardware Back Button: step-by-step back navigation (no instant app close)
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (incomingLead) {
+        setIncomingLead(null);
+        return true;
+      }
+      if (adminMode) {
+        setAdminMode(false);
+        return true;
+      }
+      if (partner) {
+        if (activeTab === "profile" && profileSection !== "menu") {
+          setProfileSection("menu");
+          return true;
+        }
+        if (activeTab !== "home") {
+          setActiveTab("home");
+          return true;
+        }
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [incomingLead, adminMode, partner, activeTab, profileSection]);
 
   const checkForNewLeads = async (explicitDispatchId?: number) => {
     try {

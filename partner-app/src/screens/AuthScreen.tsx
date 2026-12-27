@@ -34,7 +34,7 @@ export default function AuthScreen({
   onAuthenticated: (partner: any) => void;
   onOpenAdmin?: () => void;
 }) {
-  const [step, setStep] = useState<"welcome" | "login" | "register">("welcome");
+  const [step, setStep] = useState<"login" | "register">("login");
   const [loginMethod, setLoginMethod] = useState<"mobile" | "email">("mobile");
   const [loading, setLoading] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -149,8 +149,8 @@ export default function AuthScreen({
     }
   };
 
-  // SCREEN 1: WELCOME / ONBOARDING
-  if (step === "welcome") {
+  // SCREEN 1: WELCOME / ONBOARDING (removed — opens directly on Partner Login)
+  if (false) {
     return (
       <View style={styles.welcomeRoot}>
         <View style={styles.topWaveAccent} />
@@ -236,7 +236,7 @@ export default function AuthScreen({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.navHeader}>
-          <TouchableOpacity style={styles.backIconBtn} onPress={() => { setStep("welcome"); setErrorBanner(null); }}>
+          <TouchableOpacity style={styles.backIconBtn} onPress={() => { setStep("login"); setErrorBanner(null); }}>
             <Ionicons name="arrow-back" size={22} color={OMAA_THEME.textPrimary} />
           </TouchableOpacity>
           <View style={styles.navLogoCenter}>
