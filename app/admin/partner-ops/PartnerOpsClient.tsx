@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import LocationHierarchyTab from "./LocationHierarchyTab";
+import AvailabilityTab from "./AvailabilityTab";
 import {
   Users,
   PhoneCall,
@@ -31,7 +32,8 @@ type TabId =
   | "selfies"
   | "commissions"
   | "settings"
-  | "locations";
+  | "locations"
+  | "availability";
 
 export default function PartnerOpsClient() {
   const [tab, setTab] = useState<TabId>("overview");
@@ -306,6 +308,7 @@ export default function PartnerOpsClient() {
     { id: "commissions", label: "Commissions", icon: Percent },
     { id: "settings", label: "GPS, Timers, Warranty & QR", icon: Settings },
     { id: "locations", label: "Location Hierarchy", icon: MapPin },
+    { id: "availability", label: "Partner Availability", icon: Activity },
   ];
 
   return (
@@ -1011,6 +1014,14 @@ export default function PartnerOpsClient() {
       )}
 
       {tab === "locations" && <LocationHierarchyTab onNotify={notify} />}
+      {tab === "availability" && (
+        <AvailabilityTab
+          categories={categories}
+          bookings={bookings}
+          onNotify={notify}
+          onRefresh={loadAll}
+        />
+      )}
     </div>
   );
 }

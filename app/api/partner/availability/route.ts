@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { requirePartner } from "@/lib/partner/auth";
+import { ensureMonthlyAvailabilityTables } from "@/lib/partner/availability";
 
 export async function GET(req: NextRequest) {
   const auth = await requirePartner(req);
   if ("error" in auth) return auth.error;
 
   const pid = auth.partner.partnerId;
+  const monthYm = req.nextUrl.searchParams.get("month") || new Date().toISOString().slice(0, 7);
   try {
+    await ensureMonthlyAvailabilityTables();
     const [[partnerRow]]: any = await pool.query(
       `SELECT is_available, max_daily_jobs, current_lat, current_lng, location_updated_at
        FROM partners WHERE id = ? LIMIT 1`,
@@ -30,9 +33,29 @@ export async function GET(req: NextRequest) {
        ORDER BY booking_date ASC`,
       [pid]
     );
+    const [monthlyRows]: any = await pool.query(
+      `SELECT DATE_FORMAT(avail_date, '%Y-%m-%d') AS avail_date, status, morning_slot, afternoon_slot, evening_slot
+       FROM partner_monthly_availability
+       WHERE partner_id = ? AND DATE_FORMAT(avail_date, '%Y-%m') = ?
+       ORDER BY avail_date ASC`,
+      [pid, monthYm]
+    );
+    const [[subRow]]: any = await pool.query(
+      `SELECT submitted_at FROM partner_availability_submissions WHERE partner_id = ? AND month_ym = ? LIMIT 1`,
+      [pid, monthYm]
+    );
 
     return NextResponse.json({
       success: true,
+      month: monthYm,
+      submitted_at: subRow?.submitted_at || null,
+      monthly_dates: (monthlyRows || []).map((m: any) => ({
+        avail_date: m.avail_date,
+        status: m.status,
+        morning_slot: Boolean(m.morning_slot),
+        afternoon_slot: Boolean(m.afternoon_slot),
+        evening_slot: Boolean(m.evening_slot),
+      })),
       is_available: Boolean(partnerRow?.is_available),
       max_daily_jobs: Number(partnerRow?.max_daily_jobs || 5),
       current_lat: partnerRow?.current_lat ? Number(partnerRow.current_lat) : null,
@@ -58,6 +81,7 @@ export async function PATCH(req: NextRequest) {
 
   const pid = auth.partner.partnerId;
   try {
+    await ensureMonthlyAvailabilityTables();
     const body = await req.json();
     const updates: string[] = [];
     const values: any[] = [];
@@ -124,6 +148,44 @@ export async function PATCH(req: NextRequest) {
         Number(body.remove_holiday_id),
         pid,
       ]);
+    }
+
+    if (body.set_date?.avail_date) {
+      const { avail_date, status, morning_slot = true, afternoon_slot = true, evening_slot = true } = body.set_date;
+      if (status === "NOT_MARKED") {
+        await pool.query(
+          `DELETE FROM partner_monthly_availability WHERE partner_id = ? AND avail_date = ?`,
+          [pid, avail_date]
+        );
+      } else {
+        await pool.query(
+          `INSERT INTO partner_monthly_availability
+           (partner_id, avail_date, status, morning_slot, afternoon_slot, evening_slot)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE
+             status = VALUES(status),
+             morning_slot = VALUES(morning_slot),
+             afternoon_slot = VALUES(afternoon_slot),
+             evening_slot = VALUES(evening_slot)`,
+          [
+            pid,
+            avail_date,
+            status === "UNAVAILABLE" ? "UNAVAILABLE" : "AVAILABLE",
+            morning_slot ? 1 : 0,
+            afternoon_slot ? 1 : 0,
+            evening_slot ? 1 : 0,
+          ]
+        );
+      }
+    }
+
+    if (body.submit_month) {
+      await pool.query(
+        `INSERT INTO partner_availability_submissions (partner_id, month_ym, submitted_at)
+         VALUES (?, ?, NOW())
+         ON DUPLICATE KEY UPDATE submitted_at = NOW()`,
+        [pid, String(body.submit_month).slice(0, 7)]
+      );
     }
 
     return NextResponse.json({ success: true, message: "Availability updated." });

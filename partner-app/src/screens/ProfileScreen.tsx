@@ -39,6 +39,8 @@ export default function ProfileScreen({
   const [section, setSection] = useState<ProfileSection>(initialSection);
 
   const [avail, setAvail] = useState<any>(null);
+  const [monthYm, setMonthYm] = useState<string>(new Date().toISOString().slice(0, 7));
+  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [holidayDate, setHolidayDate] = useState("");
   const [holidayReason, setHolidayReason] = useState("");
 
@@ -53,7 +55,39 @@ export default function ProfileScreen({
     setSection(initialSection);
   }, [initialSection]);
 
-  const loadAvail = () => apiRequest("/partner/availability").then(setAvail).catch(() => {});
+  const loadAvail = (m = monthYm) =>
+    apiRequest(`/partner/availability?month=${m}`).then(setAvail).catch(() => {});
+
+  const shiftMonth = (delta: number) => {
+    const [y, m] = monthYm.split("-").map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    const next = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    setMonthYm(next);
+    loadAvail(next);
+  };
+
+  const markMonthlyDate = async (
+    dateStr: string,
+    status: "AVAILABLE" | "UNAVAILABLE" | "NOT_MARKED",
+    slots?: { morning_slot: boolean; afternoon_slot: boolean; evening_slot: boolean }
+  ) => {
+    const existing = (avail?.monthly_dates || []).find((x: any) => x.avail_date === dateStr);
+    const payload = {
+      avail_date: dateStr,
+      status,
+      morning_slot: slots?.morning_slot ?? existing?.morning_slot ?? true,
+      afternoon_slot: slots?.afternoon_slot ?? existing?.afternoon_slot ?? true,
+      evening_slot: slots?.evening_slot ?? existing?.evening_slot ?? true,
+    };
+    await apiRequest("/partner/availability", { method: "PATCH", body: { set_date: payload } });
+    loadAvail(monthYm);
+  };
+
+  const submitMonthlyAvailability = async () => {
+    await apiRequest("/partner/availability", { method: "PATCH", body: { submit_month: monthYm } });
+    Alert.alert("Submitted", `Monthly availability for ${monthYm} submitted to OMAA Admin!`);
+    loadAvail(monthYm);
+  };
 
   useEffect(() => {
     if (section === "calendar") loadAvail();
@@ -120,8 +154,159 @@ export default function ProfileScreen({
             <Text style={styles.backText}>Back to Profile Menu</Text>
           </TouchableOpacity>
 
-          {section === "calendar" && (
+          {section === "calendar" && (() => {
+            const [yr, mo] = monthYm.split("-").map(Number);
+            const daysInMonth = new Date(yr, mo, 0).getDate();
+            const firstDow = new Date(yr, mo - 1, 1).getDay();
+            const dateMap: Record<string, any> = {};
+            for (const m of avail?.monthly_dates || []) dateMap[m.avail_date] = m;
+            const selInfo = dateMap[selectedDate];
+
+            return (
             <>
+              <View style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <TouchableOpacity style={styles.qtyBtn} onPress={() => shiftMonth(-1)}><Text style={styles.qtyTxt}>‹</Text></TouchableOpacity>
+                  <Text style={styles.title}>Monthly Calendar ({monthYm})</Text>
+                  <TouchableOpacity style={styles.qtyBtn} onPress={() => shiftMonth(1)}><Text style={styles.qtyTxt}>›</Text></TouchableOpacity>
+                </View>
+                <View style={{ flexDirection: "row", gap: 12, marginBottom: 10 }}>
+                  <Text style={{ fontSize: 11, color: "#059669", fontWeight: "700" }}>● Green: Available</Text>
+                  <Text style={{ fontSize: 11, color: "#DC2626", fontWeight: "700" }}>● Red: Unavailable</Text>
+                  <Text style={{ fontSize: 11, color: "#64748B", fontWeight: "700" }}>● Grey: Not Marked</Text>
+                </View>
+
+                <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                  {DAYS.map((d) => (
+                    <View key={d} style={{ width: "14.28%", alignItems: "center", marginBottom: 4 }}>
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: OMAA_THEME.textMuted }}>{d}</Text>
+                    </View>
+                  ))}
+                  {Array.from({ length: firstDow }).map((_, i) => (
+                    <View key={`e-${i}`} style={{ width: "14.28%", height: 38 }} />
+                  ))}
+                  {Array.from({ length: daysInMonth }).map((_, idx) => {
+                    const dayNum = idx + 1;
+                    const ds = `${monthYm}-${String(dayNum).padStart(2, "0")}`;
+                    const info = dateMap[ds];
+                    const bg =
+                      info?.status === "AVAILABLE"
+                        ? "#10B981"
+                        : info?.status === "UNAVAILABLE"
+                        ? "#EF4444"
+                        : "#E2E8F0";
+                    const txtColor = info ? "#FFFFFF" : "#334155";
+                    const isSel = selectedDate === ds;
+                    return (
+                      <TouchableOpacity
+                        key={ds}
+                        onPress={() => setSelectedDate(ds)}
+                        style={{
+                          width: "14.28%",
+                          padding: 2,
+                        }}
+                      >
+                        <View
+                          style={{
+                            height: 36,
+                            borderRadius: 8,
+                            backgroundColor: bg,
+                            justifyContent: "center",
+                            alignItems: "center",
+                            borderWidth: isSel ? 2 : 0,
+                            borderColor: OMAA_THEME.brandBlue,
+                          }}
+                        >
+                          <Text style={{ color: txtColor, fontWeight: "700", fontSize: 12 }}>{dayNum}</Text>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#E2E8F0" }}>
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: OMAA_THEME.textPrimary, marginBottom: 6 }}>
+                    Selected Date: {selectedDate}
+                  </Text>
+                  <View style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
+                    <TouchableOpacity
+                      style={[styles.qtyBtn, { flex: 1, width: "auto", backgroundColor: "#10B981", borderColor: "#10B981" }]}
+                      onPress={() => markMonthlyDate(selectedDate, "AVAILABLE")}
+                    >
+                      <Text style={{ color: "#fff", fontWeight: "700", fontSize: 12 }}>Available</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.qtyBtn, { flex: 1, width: "auto", backgroundColor: "#EF4444", borderColor: "#EF4444" }]}
+                      onPress={() => markMonthlyDate(selectedDate, "UNAVAILABLE")}
+                    >
+                      <Text style={{ color: "#fff", fontWeight: "700", fontSize: 12 }}>Unavailable</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.qtyBtn, { flex: 1, width: "auto", backgroundColor: "#94A3B8", borderColor: "#94A3B8" }]}
+                      onPress={() => markMonthlyDate(selectedDate, "NOT_MARKED")}
+                    >
+                      <Text style={{ color: "#fff", fontWeight: "700", fontSize: 12 }}>Clear</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {selInfo?.status === "AVAILABLE" && (
+                    <View style={styles.slotGroup}>
+                      <Text style={styles.slotLbl}>Morning</Text>
+                      <Switch
+                        value={Boolean(selInfo.morning_slot)}
+                        onValueChange={(v) =>
+                          markMonthlyDate(selectedDate, "AVAILABLE", {
+                            morning_slot: v,
+                            afternoon_slot: Boolean(selInfo.afternoon_slot),
+                            evening_slot: Boolean(selInfo.evening_slot),
+                          })
+                        }
+                        trackColor={{ false: "#CBD5E1", true: OMAA_THEME.brandBlue }}
+                      />
+                      <Text style={styles.slotLbl}>Afternoon</Text>
+                      <Switch
+                        value={Boolean(selInfo.afternoon_slot)}
+                        onValueChange={(v) =>
+                          markMonthlyDate(selectedDate, "AVAILABLE", {
+                            morning_slot: Boolean(selInfo.morning_slot),
+                            afternoon_slot: v,
+                            evening_slot: Boolean(selInfo.evening_slot),
+                          })
+                        }
+                        trackColor={{ false: "#CBD5E1", true: OMAA_THEME.brandBlue }}
+                      />
+                      <Text style={styles.slotLbl}>Evening</Text>
+                      <Switch
+                        value={Boolean(selInfo.evening_slot)}
+                        onValueChange={(v) =>
+                          markMonthlyDate(selectedDate, "AVAILABLE", {
+                            morning_slot: Boolean(selInfo.morning_slot),
+                            afternoon_slot: Boolean(selInfo.afternoon_slot),
+                            evening_slot: v,
+                          })
+                        }
+                        trackColor={{ false: "#CBD5E1", true: OMAA_THEME.brandBlue }}
+                      />
+                    </View>
+                  )}
+
+                  <TouchableOpacity
+                    style={{
+                      marginTop: 10,
+                      backgroundColor: OMAA_THEME.brandBlue,
+                      paddingVertical: 11,
+                      borderRadius: 10,
+                      alignItems: "center",
+                    }}
+                    onPress={submitMonthlyAvailability}
+                  >
+                    <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>
+                      {avail?.submitted_at ? "Re-Submit Monthly Availability" : "Submit Monthly Availability"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
               <View style={styles.card}>
                 <Text style={styles.title}>Maximum Daily Jobs Limit</Text>
                 <View style={styles.rowBetween}>
@@ -194,7 +379,8 @@ export default function ProfileScreen({
                 )}
               </View>
             </>
-          )}
+            );
+          })()}
 
           {section === "ratecard" && (
             <View style={styles.card}>
