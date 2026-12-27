@@ -27,7 +27,13 @@ const FALLBACK_CATEGORIES = [
 
 const EXPERIENCE_OPTIONS = ["1-2 Years", "3-5 Years", "5-10 Years", "10+ Years"];
 
-export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (partner: any) => void }) {
+export default function AuthScreen({
+  onAuthenticated,
+  onOpenAdmin,
+}: {
+  onAuthenticated: (partner: any) => void;
+  onOpenAdmin?: () => void;
+}) {
   const [step, setStep] = useState<"welcome" | "login" | "register">("welcome");
   const [loginMethod, setLoginMethod] = useState<"mobile" | "email">("mobile");
   const [loading, setLoading] = useState(false);
@@ -193,6 +199,25 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (part
             <Ionicons name="log-in-outline" size={18} color={OMAA_THEME.brandBlue} />
             <Text style={styles.outlineBtnText}>Partner Login</Text>
           </TouchableOpacity>
+
+          {onOpenAdmin && (
+            <TouchableOpacity
+              style={{
+                marginTop: 12,
+                paddingVertical: 12,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: "#33399f",
+                backgroundColor: "#eeeff9",
+                alignItems: "center",
+              }}
+              onPress={onOpenAdmin}
+            >
+              <Text style={{ color: "#33399f", fontWeight: "700", fontSize: 13 }}>
+                OC Partner Admin (Auto Login)
+              </Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
       </View>
     );

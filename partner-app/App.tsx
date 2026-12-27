@@ -16,6 +16,7 @@ import * as Notifications from "expo-notifications";
 import { apiRequest, getPartnerCache, getPartnerToken, setPartnerCache, setPartnerToken } from "./src/api/client";
 import SplashScreen from "./src/screens/SplashScreen";
 import AuthScreen from "./src/screens/AuthScreen";
+import AdminPanelScreen from "./src/screens/AdminPanelScreen";
 import HomeScreen from "./src/screens/HomeScreen";
 import LeadsScreen from "./src/screens/LeadsScreen";
 import JobsScreen from "./src/screens/JobsScreen";
@@ -38,6 +39,7 @@ type BottomTab = "home" | "leads" | "jobs" | "earnings" | "profile";
 export default function App() {
   const [booting, setBooting] = useState(true);
   const [partner, setPartner] = useState<any>(null);
+  const [adminMode, setAdminMode] = useState(false);
   const [activeTab, setActiveTab] = useState<BottomTab>("home");
   const [profileSection, setProfileSection] = useState<ProfileSection>("menu");
 
@@ -166,6 +168,10 @@ export default function App() {
     );
   }
 
+  if (adminMode) {
+    return <AdminPanelScreen onExitAdmin={() => setAdminMode(false)} />;
+  }
+
   if (!partner) {
     return (
       <>
@@ -175,6 +181,7 @@ export default function App() {
             setPartnerCache(p);
             setPartner(p);
           }}
+          onOpenAdmin={() => setAdminMode(true)}
         />
       </>
     );
