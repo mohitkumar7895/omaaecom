@@ -18,6 +18,7 @@ import { apiRequest, getPartnerCache, getPartnerToken, setPartnerCache, setPartn
 import SplashScreen from "./src/screens/SplashScreen";
 import AuthScreen from "./src/screens/AuthScreen";
 import AdminPanelScreen from "./src/screens/AdminPanelScreen";
+import OcPartnerWebScreen from "./src/screens/OcPartnerWebScreen";
 import HomeScreen from "./src/screens/HomeScreen";
 import LeadsScreen from "./src/screens/LeadsScreen";
 import JobsScreen from "./src/screens/JobsScreen";
@@ -213,6 +214,16 @@ export default function App() {
       </>
     );
   }
+
+  return (
+    <OcPartnerWebScreen
+      partner={partner}
+      onLogout={() => {
+        setPartnerToken(null);
+        setPartner(null);
+      }}
+    />
+  );
 
   const navItems: {
     id: BottomTab;
