@@ -1,9 +1,9 @@
 import React, { useRef, useEffect } from "react";
-import { SafeAreaView, StyleSheet, Platform, StatusBar as RNStatusBar, Linking } from "react-native";
+import { SafeAreaView, StyleSheet, Platform, StatusBar as RNStatusBar, Linking, BackHandler } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 import { OC_PARTNER_HTML } from "./ocPartnerHtml";
-import { getPartnerToken } from "../api/client";
+import { getPartnerToken, setPartnerToken } from "../api/client";
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL || "https://omaacompany.com/api").replace(/\/$/, "");
 
@@ -17,6 +17,19 @@ export default function OcPartnerWebScreen({
   const webRef = useRef<WebView>(null);
 
   useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      webRef.current?.injectJavaScript(`
+        (function(){
+          if (window.onAndroidBack && window.onAndroidBack()) return;
+          if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({event:'exit-app'}));
+        })(); true;
+      `);
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
+
+  const syncWithBackend = async () => {
     (async () => {
       try {
         const token = await getPartnerToken();
@@ -51,7 +64,12 @@ export default function OcPartnerWebScreen({
           })(); true;
         `);
       } catch {}
-    })();
+  };
+
+  useEffect(() => {
+    syncWithBackend();
+    const timer = setInterval(syncWithBackend, 15000);
+    return () => clearInterval(timer);
   }, []);
 
   const pName = partner?.name || "OMAA Partner";
@@ -92,6 +110,51 @@ export default function OcPartnerWebScreen({
           };
           true;
         `}
+        injectedJavaScript={`
+          (function(){
+            var lf = document.getElementById('lf');
+            if (lf && !lf.dataset.apiHooked) {
+              lf.dataset.apiHooked = '1';
+              lf.addEventListener('submit', function(e) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                var ins = lf.querySelectorAll('input');
+                var lm = document.getElementById('lm');
+                if (lm) lm.textContent = 'Logging in...';
+                window.AndroidBridge.postMessage(JSON.stringify({
+                  event: 'login',
+                  data: { mobile: ins[0] ? ins[0].value.trim() : '', password: ins[1] ? ins[1].value : '' }
+                }));
+              }, true);
+            }
+            var rf = document.getElementById('f');
+            if (rf && !rf.dataset.apiHooked) {
+              rf.dataset.apiHooked = '1';
+              rf.addEventListener('submit', function(e) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                var ins = rf.querySelectorAll('input:not([type=checkbox])');
+                var svs = [];
+                rf.querySelectorAll('#sv input:checked').forEach(function(c){ svs.push(c.parentNode.textContent.trim()); });
+                var exp = rf.querySelector('select');
+                var rm = document.getElementById('m');
+                if (rm) rm.textContent = 'Submitting registration...';
+                window.AndroidBridge.postMessage(JSON.stringify({
+                  event: 'register',
+                  data: {
+                    name: ins[0] ? ins[0].value.trim() : '',
+                    mobile: ins[1] ? ins[1].value.trim() : '',
+                    services: svs,
+                    experience: exp ? exp.value : '',
+                    city: ins[2] ? ins[2].value.trim() : '',
+                    password: ins[3] ? ins[3].value : ''
+                  }
+                }));
+              }, true);
+            }
+          })();
+          true;
+        `}
         onShouldStartLoadWithRequest={(req) => {
           const url = req.url || "";
           if (
@@ -114,8 +177,62 @@ export default function OcPartnerWebScreen({
         onMessage={async (event) => {
           try {
             const msg = JSON.parse(event.nativeEvent.data);
+            if (msg?.event === "exit-app") {
+              BackHandler.exitApp();
+              return;
+            }
             if (msg?.event === "logout") {
+              await setPartnerToken(null);
               onLogout();
+              return;
+            }
+            if (msg?.event === "login") {
+              const res = await fetch(`${API_BASE}/partner/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(msg.data || {}),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (res.ok && data?.token) {
+                await setPartnerToken(data.token);
+                webRef.current?.injectJavaScript(`
+                  try {
+                    localStorage.removeItem('oc-out');
+                    window.ocOut = false;
+                    location.hash = '';
+                    var lm = document.getElementById('lm');
+                    if (lm) lm.textContent = '';
+                  } catch(e) {}
+                  true;
+                `);
+                syncWithBackend();
+              } else {
+                const err = JSON.stringify(data?.error || data?.message || "Invalid mobile or password.");
+                webRef.current?.injectJavaScript(`
+                  var lm = document.getElementById('lm');
+                  if (lm) lm.textContent = ${err};
+                  true;
+                `);
+              }
+              return;
+            }
+            if (msg?.event === "register") {
+              const res = await fetch(`${API_BASE}/partner/register`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(msg.data || {}),
+              });
+              const data = await res.json().catch(() => ({}));
+              const txt = JSON.stringify(
+                res.ok
+                  ? data?.message || "Registration submitted! Admin will verify and approve your account."
+                  : data?.error || data?.message || "Registration failed. Please check your details."
+              );
+              webRef.current?.injectJavaScript(`
+                var rm = document.getElementById('m');
+                if (rm) rm.textContent = ${txt};
+                true;
+              `);
               return;
             }
             const token = await getPartnerToken();
