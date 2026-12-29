@@ -176,7 +176,18 @@ if(old)old.remove();sec.querySelector('h2').after(box)}};
 try{var sp=JSON.parse(localStorage.getItem('oc-plan'));if(sp){plan.left=sp.left;plan.history=sp.history}}catch(e){}
 window.OC={emit:function(n,d){window.dispatchEvent(new CustomEvent('oc:'+n,{detail:d}));try{if(window.AndroidBridge)AndroidBridge.postMessage(JSON.stringify({event:n,data:d}))}catch(e){console.error(e)}}};
 </script>
-<header class="w"><button class="ic" aria-label="Profile" data-p="pp"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg></button><span class="who"><b>Sample Partner</b><span>OC Partner</span><small>ID: 4826 · AC &amp; Appliances</small></span><span class="r"><button class="ic" aria-label="Notifications" data-p="np"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg></button><button class="ic" aria-label="Mark calendar" data-p="cp"><svg viewBox="0 0 24 24"><path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5"/></svg></button><button class="ic" id="menu" type="button" aria-label="Menu: job history"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></span></header>
+<style>
+header.w{display:flex;align-items:center;gap:12px;padding-top:14px;padding-bottom:14px}
+header .oc-badge{width:56px;height:56px;border-radius:14px;background:var(--blue);color:#fff;font:800 20px/1 Mukta,sans-serif;display:grid;place-items:center;border:0;cursor:pointer;flex:none;box-shadow:0 6px 16px rgba(53,55,159,.22)}
+header .who{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+header .who .brand{color:var(--blue);font-size:13px;font-weight:700}
+header .who b{font-size:18px;font-weight:800;color:var(--ink)}
+header .who small{font-size:12px;color:#5f6673;white-space:normal}
+header .r{display:grid;grid-template-columns:repeat(2,40px);gap:8px;flex:none}
+header .r .ic{width:40px;height:40px;background:#eef1f8;color:var(--blue)}
+header .r .lang-ic{font:700 14px/1 Mukta,sans-serif}
+</style>
+<header class="w"><button class="oc-badge" aria-label="Profile" data-p="pp">OC</button><span class="who"><span class="brand">OMAA Company Partner</span><b>OMAA Partner</b><small>ID: 4826<br>All categories</small></span><span class="r"><button class="ic lang-ic" id="langbtn" type="button" aria-label="Language" onclick="var l=localStorage.getItem('oc-lang')||'en',n=l==='en'?'hi':l==='hi'?'hg':'en';localStorage.setItem('oc-lang',n);location.reload()">अA</button><button class="ic" aria-label="Notifications" data-p="np"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg></button><button class="ic" aria-label="Mark calendar" data-p="cp"><svg viewBox="0 0 24 24"><path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5"/></svg></button><button class="ic" id="menu" type="button" aria-label="Menu: job history"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></span></header>
 <div id="hist" role="dialog" aria-label="Menu" data-view="" hidden><div><h2 id="mh">Menu</h2><nav id="dl"><button type="button" data-v="jh">📋 My Job History <span>›</span></button><button type="button" data-v="mc">💳 My Wallet <span>›</span></button><button type="button" data-v="hb">📍 Service Zone <span>›</span></button><button type="button" data-v="ky">🪪 KYC Details <span>›</span></button></nav><button type="button" id="bk">‹ Menu</button><div id="jh"><div class="seg"><button type="button" data-f="all" aria-pressed="true">All jobs</button><button type="button" data-f="paused" aria-pressed="false">Paused</button><button type="button" data-f="done" aria-pressed="false">Completed</button><button type="button" data-f="pend" aria-pressed="false">Pending</button><button type="button" data-f="can" aria-pressed="false">Cancelled</button><button type="button" data-f="rev" aria-pressed="false">Revisit</button><button type="button" data-f="rej" aria-pressed="false">Rejected (<span id="rc3">0</span>)</button></div><ul id="hh" style="list-style:none;padding:0;text-align:left"></ul><ul id="hl" hidden data-f="done"></ul><script>
 (function(){var u=document.getElementById('hl'),K='oc-jobs-v2';
 if(u.children.length){var td=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});u.children[0].innerHTML=u.children[0].innerHTML.replace('27 Dec 2026',td);u.lastElementChild.innerHTML=u.lastElementChild.innerHTML.replace('26 Dec 2026',td);}
@@ -783,11 +794,14 @@ add('p','UPI ID: '+cfg.upiId,'id');
 var c=add('button','Copy UPI ID','btn grey');c.type='button';c.onclick=function(){var ok=function(){c.textContent='✓ Copied'};if(navigator.clipboard)navigator.clipboard.writeText(cfg.upiId).then(ok,function(){})};
 var a=add('a','Pay with UPI app','btn');a.href=link;
 var u=add('input');u.inputMode='numeric';u.maxLength=12;u.placeholder='12-digit UTR / transaction number';u.setAttribute('aria-label',u.placeholder);var m=add('p');m.setAttribute('role','status');
-var b=add('button','I have paid','btn gbtn');b.type='button';b.onclick=function(){if(!/^[0-9]{12}$/.test(u.value.trim())){m.textContent='Enter the 12-digit UTR number from your UPI app.';return}o.hidden=true;OC.emit('payment-submitted',{type:what,amount:amt,utr:u.value.trim()});done()};o.hidden=false}
+var b=add('button','Submit payment','btn gbtn');b.type='button';b.onclick=function(){var utr=u.value.trim();if(!/^[0-9]{12}$/.test(utr)){m.textContent='Enter the 12-digit UTR number from your UPI app.';return}if(window.payments&&window.payments.used(utr)){m.textContent='This UTR number is already submitted.';return}o.hidden=true;if(window.payments)window.payments.add({kind:what.indexOf('Subscription')===0?'sub':'wallet',amount:amt,utr:utr});OC.emit('payment-submitted',{type:what,amount:amt,utr:utr});done()};o.hidden=false}
 document.addEventListener('click',function(e){var b=e.target.closest('.plb,[data-buy]');if(!b||pass)return;e.preventDefault();e.stopPropagation();
 var sub=b.classList.contains('plb'),amt=sub?+b.querySelector('strong').textContent.replace(/[^0-9]/g,''):+b.dataset.buy;
 open(sub?'Subscription: '+b.querySelector('span').textContent:'Wallet recharge',amt,function(){pass=true;b.click();if(sub)b.click();pass=false})},true);
 })();
+window.payments=(function(){var K='oc-payments',L=[];try{L=JSON.parse(localStorage.getItem(K))||[]}catch(e){}
+return{list:L,used:function(u){return L.some(function(x){return x.utr===u})},add:function(p){p.t=Date.now();L.unshift(p);try{localStorage.setItem(K,JSON.stringify(L))}catch(e){}}}})();
 </script>
+<div class="ov" id="low" hidden><div><h2></h2><p>Buy a subscription to keep getting new leads.</p><button type="button" class="btn gbtn" onclick="document.getElementById('low').hidden=true;document.querySelector('#nav [data-n=lead]').click()">Buy subscription</button><button type="button" class="btn grey" onclick="document.getElementById('low').hidden=true">Close</button></div></div>
 </body>
 </html>`;
