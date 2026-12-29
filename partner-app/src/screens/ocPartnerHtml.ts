@@ -126,6 +126,23 @@ body.panel main,body.panel #sec,body.panel footer{display:none}
 #cal button.on,#slots button.on{border-color:#0f5c2b}
 #cal button.past,#slots button.past{opacity:1;background:#fdeaea;border-color:#e39a9a;color:#b91c1c}
 </style>
+<style>
+/* Premium UI & 60FPS Micro-interactions Upgrade */
+html,body{overflow-x:hidden;scroll-behavior:smooth}
+.card,.jc,.amx,.chart,:is(#hm,#hh) li{border-radius:18px!important;box-shadow:0 8px 24px rgba(53,55,159,.08),0 2px 6px rgba(0,0,0,.04)!important;transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s ease}
+.btn,.ic,#nav button,.tj button,.plb,.seg button,.ch button,.gr button{transition:transform .15s cubic-bezier(.22,1,.36,1),opacity .15s ease,background-color .2s ease}
+.btn:active,.ic:active,#nav button:active,.tj button:active,.plb:active{transform:scale(.96)}
+#nav{background:rgba(255,255,255,.92)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 -4px 20px rgba(53,55,159,.08);border-top:1px solid rgba(53,55,159,.08)!important}
+#greet{border-radius:22px!important;box-shadow:0 12px 28px rgba(53,55,159,.22)}
+#job,#hist,.ov{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#job>div,.ov>div{border-radius:24px!important;box-shadow:0 20px 50px rgba(15,17,71,.28)!important;animation:popIn .24s cubic-bezier(.22,1,.36,1)}
+:is(#hm,#hh) li,.jc,.amx{animation:cardIn .28s cubic-bezier(.22,1,.36,1) both}
+input,select,textarea{border-radius:12px!important;transition:border-color .18s ease,box-shadow .18s ease}
+input:focus,select:focus,textarea:focus{border-color:#35379f!important;box-shadow:0 0 0 3px rgba(53,55,159,.15)!important;outline:none!important}
+@keyframes popIn{from{opacity:0;transform:scale(.94) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <script>
