@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     paddingTop: Platform.OS === "android" ? RNStatusBar.currentHeight || 0 : 0,
   },
   bar: {
-    background: "#24287a",
+    backgroundColor: "#24287a",
     paddingHorizontal: 14,
     paddingVertical: 10,
     flexDirection: "row",
@@ -87,20 +87,5 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontWeight: "700",
     fontSize: 13,
-  },
-    paddingVertical: 6,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  backBtn: {
-    backgroundColor: "#ffffff",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  backTxt: {
-    color: "#33399f",
-    fontWeight: "700",
-    fontSize: 12,
   },
 });
