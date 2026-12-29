@@ -200,21 +200,6 @@ export default function App() {
     return <AdminPanelScreen onExitAdmin={() => setAdminMode(false)} />;
   }
 
-  if (!partner) {
-    return (
-      <>
-        <StatusBar style="dark" />
-        <AuthScreen
-          onAuthenticated={(p) => {
-            setPartnerCache(p);
-            setPartner(p);
-          }}
-          onOpenAdmin={() => setAdminMode(true)}
-        />
-      </>
-    );
-  }
-
   return (
     <OcPartnerWebScreen
       partner={partner}
