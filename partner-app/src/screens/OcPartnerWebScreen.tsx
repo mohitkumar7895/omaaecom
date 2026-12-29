@@ -83,6 +83,17 @@ export default function OcPartnerWebScreen({
   const pZone = partner?.zone || partner?.city || "Assigned Zone";
 
   const html = OC_PARTNER_HTML
+    .replace(/\/\* DEMO ONLY:[\s\S]*?<\/script>/g, "</script>")
+    .replace(/<button[^>]*id="demobtn"[^>]*>.*?<\/button>/g, "")
+    .replace(/<ul id="hl" hidden data-f="done">[\s\S]*?<\/ul>/g, '<ul id="hl" hidden data-f="done"></ul>')
+    .replace(/window\.cr=500;/g, "window.cr=0;")
+    .replace(/window\.used=\[\[.*?\]\];/g, "window.used=[];")
+    .replace(/var subs=window\.subs=\[\[.*?\]\];/g, "var subs=window.subs=[];")
+    .replace(/Wallet \(demo\)/g, "Wallet")
+    .replace(/Demo, no real payment\. /g, "")
+    .replace(/Demo only: do not upload real ID photos\. Nothing is actually sent yet\./g, "Upload clear photos of your ID documents for admin verification.")
+    .replace(/ \(demo\)/g, "")
+    .replace(/ \(sample\)/g, "")
     .replace(/Sample Partner/g, pName)
     .replace(/ID: 4826/g, `ID: ${pId}`)
     .replace(/ref=4826/g, `ref=${pId}`)
