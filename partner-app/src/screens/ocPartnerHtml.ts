@@ -275,7 +275,7 @@ function of(k){return all.filter(function(x){var st=x.dataset.s;if(k==='today')r
 document.getElementById('rc2').textContent=of('rejt').length;document.getElementById('rc3').textContent=of('rej').length;
 [[m,of(tj),tj==='rejt'?'No rejected jobs.':'No jobs for today.'],[hh,of(hcur),'No jobs here.']].forEach(function(g){var m=g[0];g[1].forEach(function(x){var li=x.cloneNode(true);m.appendChild(li);
 var p=li.innerHTML.split('<br>'),st='';if(p.length>3){st=p[3];li.innerHTML=p[0].replace(/ \\((demo|sample)\\)/,'');var nm=document.createElement('div');nm.className='nm';nm.innerHTML=p[1].split(',')[0];li.prepend(nm);var job=li.querySelector('b').textContent,iss=x.dataset.issue||{Microwave:'Not heating',Geyser:'No hot water',RO:'Low water flow',Chimney:'Low suction',Refrigerator:'Not cooling',Washing:'Drum not spinning',AC:'Not cooling'}[job.split(' ')[0]]||'Not specified';el(li,'div','🔧 '+iss).className='iss';el(li,'div','').className='when';li.lastChild.innerHTML='🗓 '+p[2]}if(x.dataset.a&&x.dataset.s!=='rej'){var lc=el(li,'div','');lc.className='loc adr';el(lc,'span',x.dataset.a);var go=el(lc,'a','📍');go.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(x.dataset.a);go.target='_blank';go.setAttribute('aria-label','Open map');go.className='map';go.rel='noopener'}if(x.dataset.s==='acc'){var box=el(li,'div','');box.className='loc cust';el(box,'span',x.dataset.tel||'+91 98XXX XXX01');var tel=el(box,'a','📞');tel.href='tel:'+(x.dataset.tel||'+910000000001');tel.className='call';tel.setAttribute('aria-label','Call customer');}
-if(x.dataset.s==='done'&&x.dataset.at){var dn=el(li,'div','');dn.className='loc dn';var w=li.querySelector('.when');if(w)w.remove();var val=+(x.dataset.est||350);el(dn,'span','💰 Job value: ₹'+val+(x.dataset.pay?' ('+x.dataset.pay+')':'')).className='fee';el(dn,'span','🕒 Completed: '+x.dataset.at);var rt=el(dn,'span','Customer rating: '+(x.dataset.star?'':'not given yet'));if(x.dataset.star){el(rt,'span','★'.repeat(+x.dataset.star)).style.cssText='color:#f5a400;font-size:20px;letter-spacing:2px';if(x.dataset.fb)el(rt,'span',' “'+x.dataset.fb+'”')}var on=warranty(x).some(function(w){return w.state==='ok'});el(dn,'span',on?'🛡 Warranty Active':'🛡 Warranty Expired').className=on?'wst':'wst off';el(dn,'span','✓ Completed').className='badge';if(!x.dataset.star)el(dn,'button','Give rating',function(){rateScreen(x,draw)}).className='btn gbtn';el(dn,'button','Invoice',function(){invoice(x)}).className='btn'}
+if(x.dataset.s==='done'&&x.dataset.at){var dn=el(li,'div','');dn.className='loc dn';var w=li.querySelector('.when');if(w)w.remove();var val=+(x.dataset.est||350);el(dn,'span','💰 Job value: ₹'+val+(x.dataset.pay?' ('+x.dataset.pay+')':'')).className='fee';el(dn,'span','🕒 Completed: '+x.dataset.at);var rt=el(dn,'span','Customer rating: '+(x.dataset.star?'':'collected by admin'));if(x.dataset.star){el(rt,'span','★'.repeat(+x.dataset.star)).style.cssText='color:#f5a400;font-size:20px;letter-spacing:2px';if(x.dataset.fb)el(rt,'span',' “'+x.dataset.fb+'”')}var on=warranty(x).some(function(w){return w.state==='ok'});el(dn,'span',on?'🛡 Warranty Active':'🛡 Warranty Expired').className=on?'wst':'wst off';el(dn,'span','✓ Completed').className='badge';el(dn,'button','Invoice',function(){invoice(x)}).className='btn'}
 if(x.dataset.s==='rev')el(li,'div','Warranty revisit: given to you because you did this job.').className='fee';
 if(x.dataset.s==='acc'){el(box,'div','Visit charge: ₹'+(x.dataset.charge||350)).className='fee';var last=el(box,'div','');last.className='last';last.appendChild(li.querySelector('.when'));
 el(last,'button',x.dataset.ok?'Continue job':x.dataset.go?'Make estimate':'Start job',function(){x.dataset.ok?workStep(x):x.dataset.go?estStep(x):otpStep(x)}).className='btn'}else if(st&&!(x.dataset.s==='done'&&x.dataset.at)){el(li,'div',st).className='badge'}
@@ -387,10 +387,7 @@ window.finish=function(x,done){open();add('h2','Close this job?');add('p','After
 add('button','Close job',function(){var now=new Date(),w=new Date(now),q=new Date(now);w.setDate(w.getDate()+90);q.setDate(q.getDate()+45);x.dataset.at=now.toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});x.dataset.war=day(w)+' (parts), '+day(q)+' (repair)';x.dataset.today=1;
 [].forEach.call(x.childNodes,function(t){if(t.nodeType===3)t.textContent=t.textContent.replace(/^[✓↻] (Accepted|Revisit)/,'✓ Completed')});x.dataset.s='done';done();OC.emit('job-closed',{at:x.dataset.at});rateScreen(x,done)},'btn gbtn');
 add('button','Back',function(){f.hidden=true},'btn grey')};
-window.rateScreen=function(x,done){open();add('h2','✓ Job closed');add('h2','Rate OMAA Company');add('p','Customer: how was our service and our partner’s behaviour?');var st=add('div','',null,'stars'),n=0,ok;
-[1,2,3,4,5].forEach(function(i){var c=document.createElement('button');c.type='button';c.textContent='★';c.setAttribute('aria-label',i+' stars');c.onclick=function(){n=i;[].forEach.call(st.children,function(e,j){e.className=j<i?'on':''});ok.disabled=false};st.appendChild(c)});
-var tx=add('textarea','');tx.maxLength=200;tx.rows=3;tx.placeholder='Write a short comment (optional)';tx.setAttribute('aria-label','Comment');tx.style.cssText='width:100%;font:inherit;padding:10px;border-radius:8px';
-ok=add('button','Submit rating',function(){x.dataset.star=n;x.dataset.fb=tx.value.trim();OC.emit('rating',{stars:n,comment:x.dataset.fb});done();open();add('h2','Thank you!');var rp=add('p','Your rating: '),rs=document.createElement('span');rs.textContent='★'.repeat(n);rs.style.color='#f5a400';rp.append(rs,'. You can also post it on Google.');var g=add('a','Review us on Google',null,'btn');g.href='https://g.page/r/Cboe2hJIQuEoEAE/review';g.target='_blank';g.rel='noopener';g.onclick=function(){setTimeout(back,100)};add('button','View invoice',function(){invoice(x)},'btn gbtn');add('button','Back to job',back,'btn grey')},'btn');ok.disabled=true;add('button','View invoice',function(){invoice(x)},'btn');add('button','Close',function(){f.hidden=true},'btn grey')};
+window.rateScreen=function(x,done){open();add('h2','✓ Job closed');add('p','Admin will send the rating request to the customer.');add('button','View invoice',function(){invoice(x)},'btn');add('button','Close',function(){f.hidden=true},'btn grey')};
 window.invoice=function(x){open();
 function box(cls){var e=add('div','',null,cls);return e}
 function row(p,l,r,cls){var e=document.createElement('p'),a=document.createElement('span'),c=document.createElement('b');e.className=cls||'';a.textContent=l;c.textContent=r;e.append(a,c);p.appendChild(e)}
@@ -720,6 +717,28 @@ var st=document.createElement('style');st.textContent='header .ic{width:38px;hei
 var bell=document.querySelector('header [data-p=np]');bell.parentNode.insertBefore(wrap,bell);
 new MutationObserver(function(q){q.forEach(function(m){if(m.type==='characterData')walk(m.target);else [].forEach.call(m.addedNodes,function(n){if(n.nodeType===1||n.nodeType===3)walk(n)})})}).observe(document.body,{childList:true,subtree:true,characterData:true});
 window.ocLang(lang)})();
+</script>
+<style>#upay>div{max-height:92vh;overflow:auto;text-align:center}#upay img{display:block;width:220px;max-width:100%;margin:8px auto;image-rendering:pixelated}#upay input{width:100%;box-sizing:border-box;font:inherit;padding:11px;border:1px solid #8a8db5;border-radius:8px;margin:6px 0}#upay .btn{display:block;width:100%;box-sizing:border-box;margin-top:8px}#upay .id{font-weight:800;overflow-wrap:anywhere}</style>
+<div class="ov" id="upay" hidden><div></div></div>
+<script>
+(function(){
+var cfg={upiId:'omaacompany@upi',name:'OMAA Company',qrImage:''},pass=false;
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('oc-pay'))||{})}catch(e){}
+window.setPaymentDetails=function(d){Object.assign(cfg,d);try{localStorage.setItem('oc-pay',JSON.stringify(cfg))}catch(e){}};
+var o=document.getElementById('upay'),box=o.firstChild;
+function add(tag,text,cls){var e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;box.appendChild(e);return e}
+function open(what,amt,done){box.textContent='';var x=add('button','✕','xb');x.type='button';x.setAttribute('aria-label','Close');x.onclick=function(){o.hidden=true};
+add('h2','Pay ₹'+amt);add('p',what);var link='upi://pay?pa='+encodeURIComponent(cfg.upiId)+'&pn='+encodeURIComponent(cfg.name)+'&am='+amt+'&cu=INR',img=add('img');img.alt='Payment QR code';
+if(cfg.qrImage)img.src=cfg.qrImage;else{img.src='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(link)}
+add('p','UPI ID: '+cfg.upiId,'id');
+var c=add('button','Copy UPI ID','btn grey');c.type='button';c.onclick=function(){var ok=function(){c.textContent='✓ Copied'};if(navigator.clipboard)navigator.clipboard.writeText(cfg.upiId).then(ok,function(){})};
+var a=add('a','Pay with UPI app','btn');a.href=link;
+var u=add('input');u.inputMode='numeric';u.maxLength=12;u.placeholder='12-digit UTR / transaction number';u.setAttribute('aria-label',u.placeholder);var m=add('p');m.setAttribute('role','status');
+var b=add('button','I have paid','btn gbtn');b.type='button';b.onclick=function(){if(!/^[0-9]{12}$/.test(u.value.trim())){m.textContent='Enter the 12-digit UTR number from your UPI app.';return}o.hidden=true;OC.emit('payment-submitted',{type:what,amount:amt,utr:u.value.trim()});done()};o.hidden=false}
+document.addEventListener('click',function(e){var b=e.target.closest('.plb,[data-buy]');if(!b||pass)return;e.preventDefault();e.stopPropagation();
+var sub=b.classList.contains('plb'),amt=sub?+b.querySelector('strong').textContent.replace(/[^0-9]/g,''):+b.dataset.buy;
+open(sub?'Subscription: '+b.querySelector('span').textContent:'Wallet recharge',amt,function(){pass=true;b.click();if(sub)b.click();pass=false})},true);
+})();
 </script>
 </body>
 </html>`;

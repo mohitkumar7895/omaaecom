@@ -1,8 +1,11 @@
-import React, { useRef } from "react";
+import React, { useRef, useEffect } from "react";
 import { SafeAreaView, StyleSheet, Platform, StatusBar as RNStatusBar, Linking } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 import { OC_PARTNER_HTML } from "./ocPartnerHtml";
+import { getPartnerToken } from "../api/client";
+
+const API_BASE = (process.env.EXPO_PUBLIC_API_URL || "https://omaacompany.com/api").replace(/\/$/, "");
 
 export default function OcPartnerWebScreen({
   partner,
@@ -12,6 +15,44 @@ export default function OcPartnerWebScreen({
   onLogout: () => void;
 }) {
   const webRef = useRef<WebView>(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const token = await getPartnerToken();
+        if (!token) return;
+        const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+        const [dashRes, jobsRes] = await Promise.all([
+          fetch(`${API_BASE}/partner/dashboard`, { headers }).then((r) => r.json()).catch(() => null),
+          fetch(`${API_BASE}/partner/jobs`, { headers }).then((r) => r.json()).catch(() => null),
+        ]);
+        const payload = JSON.stringify({ dash: dashRes, jobs: jobsRes });
+        webRef.current?.injectJavaScript(`
+          (function(){
+            try {
+              var d = ${payload};
+              if (d && d.dash && typeof d.dash.walletBalance === 'number') {
+                window.cr = d.dash.walletBalance;
+              }
+              if (d && d.dash && typeof d.dash.leadsLeft === 'number' && window.plan) {
+                window.plan.left = d.dash.leadsLeft;
+                window.plan.save();
+              }
+              if (d && d.jobs && Array.isArray(d.jobs.jobs)) {
+                var hl = document.getElementById('hl');
+                if (hl) {
+                  hl.innerHTML = d.jobs.jobs.map(function(j){
+                    var st = j.status === 'COMPLETED' ? 'done' : j.status === 'CANCELLED' ? 'can' : j.status === 'REJECTED' ? 'rej' : j.status === 'REVISIT' ? 'rev' : 'acc';
+                    return '<li data-s="'+st+'" data-id="'+(j.id||'')+'" data-a="'+(j.address||'')+'" data-issue="'+(j.issue||j.problem||'')+'" data-est="'+(j.estimateAmount||j.amount||0)+'"><b>'+(j.category||j.serviceName||'Service')+'</b><br>'+(j.customerName||'Customer')+'<br>'+(j.scheduledAt||j.date||'')+'<br>'+(j.status||'Accepted')+'</li>';
+                  }).join('');
+                }
+              }
+            } catch(e) {}
+          })(); true;
+        `);
+      } catch {}
+    })();
+  }, []);
 
   const pName = partner?.name || "OMAA Partner";
   const pId = String(partner?.id || partner?.partnerId || "OMAA");
@@ -43,6 +84,14 @@ export default function OcPartnerWebScreen({
         mediaPlaybackRequiresUserAction={false}
         allowsInlineMediaPlayback
         textZoom={100}
+        injectedJavaScriptBeforeContentLoaded={`
+          window.AndroidBridge = {
+            postMessage: function(msg) {
+              if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(msg);
+            }
+          };
+          true;
+        `}
         onShouldStartLoadWithRequest={(req) => {
           const url = req.url || "";
           if (
@@ -62,12 +111,20 @@ export default function OcPartnerWebScreen({
           }
           return true;
         }}
-        onMessage={(event) => {
+        onMessage={async (event) => {
           try {
             const msg = JSON.parse(event.nativeEvent.data);
             if (msg?.event === "logout") {
               onLogout();
+              return;
             }
+            const token = await getPartnerToken();
+            if (!token || !msg?.event) return;
+            fetch(`${API_BASE}/partner/events`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+              body: JSON.stringify(msg),
+            }).catch(() => {});
           } catch {}
         }}
         style={{ flex: 1 }}
