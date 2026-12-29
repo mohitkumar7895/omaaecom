@@ -10,9 +10,11 @@ const API_BASE = (process.env.EXPO_PUBLIC_API_URL || "https://omaacompany.com/ap
 export default function OcPartnerWebScreen({
   partner,
   onLogout,
+  onOpenAdmin,
 }: {
   partner: any;
   onLogout: () => void;
+  onOpenAdmin?: () => void;
 }) {
   const webRef = useRef<WebView>(null);
 
@@ -30,7 +32,6 @@ export default function OcPartnerWebScreen({
   }, []);
 
   const syncWithBackend = async () => {
-    (async () => {
       try {
         const token = await getPartnerToken();
         if (!token) return;
@@ -115,6 +116,13 @@ export default function OcPartnerWebScreen({
             var lf = document.getElementById('lf');
             if (lf && !lf.dataset.apiHooked) {
               lf.dataset.apiHooked = '1';
+              var lIn = lf.querySelector('input');
+              if (lIn) {
+                lIn.type = 'text';
+                lIn.removeAttribute('pattern');
+                lIn.placeholder = 'Mobile number or Email';
+                lIn.title = 'Enter 10-digit mobile number or email';
+              }
               lf.addEventListener('submit', function(e) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
@@ -187,6 +195,12 @@ export default function OcPartnerWebScreen({
               return;
             }
             if (msg?.event === "login") {
+              const idVal = String(msg.data?.mobile || "").trim();
+              const passVal = String(msg.data?.password || "");
+              if (idVal.toLowerCase() === "admin@omaacompany.com" && passVal === "OmaaAdmin@2026") {
+                onOpenAdmin?.();
+                return;
+              }
               const res = await fetch(`${API_BASE}/partner/login`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },

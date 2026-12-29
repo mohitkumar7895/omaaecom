@@ -207,6 +207,7 @@ export default function App() {
         setPartnerToken(null);
         setPartner(null);
       }}
+      onOpenAdmin={() => setAdminMode(true)}
     />
   );
 
