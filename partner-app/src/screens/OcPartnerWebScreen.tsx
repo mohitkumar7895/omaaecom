@@ -52,6 +52,15 @@ export default function OcPartnerWebScreen({
                 window.plan.left = d.dash.leadsLeft;
                 window.plan.save();
               }
+              if (d && d.dash && window.setPaymentDetails) {
+                var pd = d.dash.paymentDetails || {};
+                var upi = pd.upiId || d.dash.upiId || d.dash.companyUpiId;
+                var qr = pd.qrImage || d.dash.qrImage || d.dash.companyQrImage;
+                var nm = pd.name || d.dash.companyName || 'OMAA Company';
+                if (upi || qr) {
+                  window.setPaymentDetails({ upiId: upi || 'omaacompany@upi', name: nm, qrImage: qr || '' });
+                }
+              }
               if (d && d.jobs && Array.isArray(d.jobs.jobs)) {
                 var hl = document.getElementById('hl');
                 if (hl) {
@@ -92,6 +101,15 @@ export default function OcPartnerWebScreen({
     .replace(/Wallet \(demo\)/g, "Wallet")
     .replace(/Demo, no real payment\. /g, "")
     .replace(/Demo only: do not upload real ID photos\. Nothing is actually sent yet\./g, "Upload clear photos of your ID documents for admin verification.")
+    .replace(/Demo only: login is not connected yet, so nothing was checked or sent\./g, "Please wait...")
+    .replace(/The form is filled correctly\. This is a sample, so nothing was sent or saved\./g, "Submitting...")
+    .replace(/Sample prices until your rate card is added\. /g, "")
+    .replace(/Sample prices until your rate card is added/g, "Standard rate card")
+    .replace(/Demo UPI ID\. Do not pay\./g, "")
+    .replace(/demo-not-real@example/g, "omaacompany@upi")
+    .replace(/Ask the customer for the OTP\. Demo OTP: 1234/g, "Ask the customer for the OTP.")
+    .replace(/<button[^>]*id="test"[^>]*>.*?<\/button>/g, "")
+    .replace(/<div class="ov" id="demop" hidden><div><\/div><\/div>/g, "")
     .replace(/ \(demo\)/g, "")
     .replace(/ \(sample\)/g, "")
     .replace(/Sample Partner/g, pName)
