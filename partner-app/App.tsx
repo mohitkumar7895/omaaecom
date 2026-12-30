@@ -42,6 +42,12 @@ export default function App() {
   const [booting, setBooting] = useState(true);
   const [partner, setPartner] = useState<any>(null);
   const [adminMode, setAdminMode] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem("omaa_admin_mode").then((v) => {
+      if (v === "1") setAdminMode(true);
+    }).catch(() => {});
+  }, []);
   const [activeTab, setActiveTab] = useState<BottomTab>("home");
   const [profileSection, setProfileSection] = useState<ProfileSection>("menu");
 
@@ -197,7 +203,14 @@ export default function App() {
   }
 
   if (adminMode) {
-    return <AdminPanelScreen onExitAdmin={() => setAdminMode(false)} />;
+    return (
+      <AdminPanelScreen
+        onExitAdmin={() => {
+          AsyncStorage.removeItem("omaa_admin_mode").catch(() => {});
+          setAdminMode(false);
+        }}
+      />
+    );
   }
 
   return (
@@ -207,7 +220,10 @@ export default function App() {
         setPartnerToken(null);
         setPartner(null);
       }}
-      onOpenAdmin={() => setAdminMode(true)}
+      onOpenAdmin={() => {
+        AsyncStorage.setItem("omaa_admin_mode", "1").catch(() => {});
+        setAdminMode(true);
+      }}
     />
   );
 

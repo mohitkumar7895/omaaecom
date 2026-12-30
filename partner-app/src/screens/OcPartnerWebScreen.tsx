@@ -44,6 +44,9 @@ export default function OcPartnerWebScreen({
         webRef.current?.injectJavaScript(`
           (function(){
             try {
+              localStorage.removeItem('oc-out');
+              window.ocOut = false;
+              if (location.hash === '#login') location.hash = '';
               var d = ${payload};
               if (d && d.dash && typeof d.dash.walletBalance === 'number') {
                 window.cr = d.dash.walletBalance;
