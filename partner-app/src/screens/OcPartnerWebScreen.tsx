@@ -116,6 +116,8 @@ export default function OcPartnerWebScreen({
     .replace(/<div class="ov" id="demop" hidden><div><\/div><\/div>/g, "")
     .replace(/<div class="fauth">[\s\S]*?<\/div>/g, "")
     .replace(/<div class="fb">[\s\S]*?<\/ul>/g, "")
+    .replace(/minlength="6"/g, 'minlength="4"')
+    .replace(/At least 6 characters/g, "At least 4 characters")
     .replace(/'OMAA Company estimate\\n'\+text/g, "'🛠️ *OMAA Company — Service Estimate*\\n━━━━━━━━━━━━━━━━━━\\n'+text+'\\n━━━━━━━━━━━━━━━━━━\\n✅ कृपया ऊपर दिए गए एस्टीमेट की पुष्टि करें।\\n📞 Support: 9999251966 | 🌐 omaacompany.com'")
     .replace(/if\(d\.isConnected&&!op\.hidden\)otpStep\(x\)/g, "if(d.isConnected&&!op.hidden){x.dataset.go=1;shut();draw();estStep(x)}")
     .replace(/x\.dataset\.selfie\?otpStep\(x\):selfieStep\(x\)/g, "x.dataset.selfie?(x.dataset.go=1,estStep(x)):selfieStep(x)")
@@ -190,8 +192,11 @@ export default function OcPartnerWebScreen({
                   event: 'register',
                   data: {
                     name: ins[0] ? ins[0].value.trim() : '',
+                    fullName: ins[0] ? ins[0].value.trim() : '',
                     mobile: ins[1] ? ins[1].value.trim() : '',
+                    phone: ins[1] ? ins[1].value.trim() : '',
                     services: svs,
+                    categories: svs,
                     experience: exp ? exp.value : '',
                     city: ins[2] ? ins[2].value.trim() : '',
                     password: ins[3] ? ins[3].value : ''
