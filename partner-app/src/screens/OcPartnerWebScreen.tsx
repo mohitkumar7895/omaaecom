@@ -113,6 +113,7 @@ export default function OcPartnerWebScreen({
     .replace(/Ask the customer for the OTP\. Demo OTP: 1234/g, "Ask the customer for the OTP.")
     .replace(/<button[^>]*id="test"[^>]*>.*?<\/button>/g, "")
     .replace(/<div class="ov" id="demop" hidden><div><\/div><\/div>/g, "")
+    .replace(/<div class="fauth">[\s\S]*?<\/div>/g, "")
     .replace(/if\(d\.isConnected&&!op\.hidden\)otpStep\(x\)/g, "if(d.isConnected&&!op.hidden){x.dataset.go=1;shut();draw();estStep(x)}")
     .replace(/x\.dataset\.selfie\?otpStep\(x\):selfieStep\(x\)/g, "x.dataset.selfie?(x.dataset.go=1,estStep(x)):selfieStep(x)")
     .replace(/ \(demo\)/g, "")
@@ -249,6 +250,21 @@ export default function OcPartnerWebScreen({
                   }
                 }, true);
               }).observe(up, { attributes: true, childList: true });
+            }
+            var cpBtn = document.querySelector('header [data-p="cp"]');
+            if (cpBtn && !cpBtn.dataset.cpFixed) {
+              cpBtn.dataset.cpFixed = '1';
+              cpBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                var cp = document.getElementById('cp');
+                if (!cp) return;
+                var open = cp.hidden;
+                if (window.closeAll) window.closeAll('cp');
+                cp.hidden = !open;
+                var scr = document.getElementById('scr');
+                if (scr) scr.scrollTo(0, 0);
+              }, true);
             }
           })();
           true;
