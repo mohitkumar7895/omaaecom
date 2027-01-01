@@ -309,7 +309,7 @@ export default function OcPartnerWebScreen({
                     ].join('');
                     document.head.appendChild(st);
 
-                    var avState = { step: 1, mode: 'daily', y: new Date().getFullYear(), m: new Date().getMonth(), days: {}, slots: ['10:00 AM - 12:00 PM','12:00 PM - 02:00 PM','02:00 PM - 04:00 PM','04:00 PM - 06:00 PM'] };
+                    var avState = { step: 1, mode: 'daily', y: new Date().getFullYear(), m: new Date().getMonth(), days: {}, slots: ['08:00 AM - 09:00 AM','09:00 AM - 10:00 AM','10:00 AM - 11:00 AM','11:00 AM - 12:00 PM','12:00 PM - 01:00 PM','01:00 PM - 02:00 PM','02:00 PM - 03:00 PM','03:00 PM - 04:00 PM','04:00 PM - 05:00 PM','05:00 PM - 06:00 PM','06:00 PM - 07:00 PM'] };
                     try {
                       var savedAv = JSON.parse(localStorage.getItem('oc-avail-v2') || 'null');
                       if (savedAv && savedAv.days) avState.days = savedAv.days;
@@ -317,11 +317,11 @@ export default function OcPartnerWebScreen({
                     } catch(ex) {}
 
                     var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-                    var ALL_SLOTS = ['08:00 AM - 10:00 AM','10:00 AM - 12:00 PM','12:00 PM - 02:00 PM','02:00 PM - 04:00 PM','04:00 PM - 06:00 PM','06:00 PM - 08:00 PM','08:00 PM - 10:00 PM'];
+                    var ALL_SLOTS = ['08:00 AM - 09:00 AM','09:00 AM - 10:00 AM','10:00 AM - 11:00 AM','11:00 AM - 12:00 PM','12:00 PM - 01:00 PM','01:00 PM - 02:00 PM','02:00 PM - 03:00 PM','03:00 PM - 04:00 PM','04:00 PM - 05:00 PM','05:00 PM - 06:00 PM','06:00 PM - 07:00 PM'];
 
                     function dk(y,m,d){ return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
                     function renderAv() {
-                      var stepTxt = avState.step === 1 ? 'Step 1 of 3: Select date' : (avState.step === 2 ? 'Step 2 of 3: Select time slots' : 'Step 3 of 3: Confirm availability');
+                      var stepTxt = avState.step === 1 ? 'Step 1 of 2: Select date' : 'Step 2 of 2: Select time slots';
                       var html = '<div id="oc-av-wrap">';
                       html += '<div id="oc-av-hdr"><div><h3>OC Partner &middot; My Availability</h3><p>'+stepTxt+'</p></div><button type="button" id="oc-av-close">&times;</button></div>';
                       if (avState.step === 1) {
@@ -358,22 +358,14 @@ export default function OcPartnerWebScreen({
                         }
                         html += '<div class="oc-av-foot"><button type="button" class="oc-av-btn p" id="oc-av-next-step">Next: Time Slots &rarr;</button></div>';
                       } else if (avState.step === 2) {
+                        html += '<div style="padding:10px 16px 0;"><button type="button" class="oc-av-btn" id="oc-av-allday" style="width:100%;background:#eef2ff;border-color:#35379f;color:#35379f;">&#10003; Select All (8:00 AM - 7:00 PM)</button></div>';
                         html += '<div class="oc-av-slots">';
                         ALL_SLOTS.forEach(function(sl) {
                           var on = avState.slots.indexOf(sl) >= 0;
                           html += '<button type="button" class="oc-av-slot '+(on?'on':'')+'" data-sl="'+sl+'">'+sl+'</button>';
                         });
                         html += '</div>';
-                        html += '<div class="oc-av-foot"><button type="button" class="oc-av-btn" id="oc-av-back-step">&larr; Back</button><button type="button" class="oc-av-btn p" id="oc-av-next-step">Next: Confirm &rarr;</button></div>';
-                      } else {
-                        var onCnt = Object.keys(avState.days).filter(function(k){ return avState.days[k]===1; }).length;
-                        var offCnt = Object.keys(avState.days).filter(function(k){ return avState.days[k]===2; }).length;
-                        html += '<div style="padding:16px;"><div style="background:#fff;border:1px solid #d1d5db;border-radius:12px;padding:16px;line-height:1.7;">';
-                        html += '<div><b>Selected Available Days:</b> '+onCnt+'</div>';
-                        html += '<div><b>Rejected / Off Days:</b> '+offCnt+'</div>';
-                        html += '<div><b>Active Time Slots:</b> '+(avState.slots.length ? avState.slots.join(', ') : 'None')+'</div>';
-                        html += '</div></div>';
-                        html += '<div class="oc-av-foot"><button type="button" class="oc-av-btn" id="oc-av-back-step">&larr; Back</button><button type="button" class="oc-av-btn p" id="oc-av-save">Confirm &amp; Save</button></div>';
+                        html += '<div class="oc-av-foot"><button type="button" class="oc-av-btn" id="oc-av-back-step">&larr; Back</button><button type="button" class="oc-av-btn p" id="oc-av-save">&#10003; Confirm</button></div>';
                       }
                       html += '</div>';
                       cp.innerHTML = html;
@@ -436,6 +428,12 @@ export default function OcPartnerWebScreen({
                         };
                       });
 
+                      var allDayB = document.getElementById('oc-av-allday');
+                      if (allDayB) allDayB.onclick = function(){
+                        avState.slots = ALL_SLOTS.slice();
+                        renderAv();
+                      };
+
                       var nStep = document.getElementById('oc-av-next-step');
                       if (nStep) nStep.onclick = function(){ avState.step++; renderAv(); };
                       var bStep = document.getElementById('oc-av-back-step');
@@ -446,7 +444,9 @@ export default function OcPartnerWebScreen({
                         try { localStorage.setItem('oc-avail-v2', JSON.stringify({ days: avState.days, slots: avState.slots })); } catch(ex) {}
                         var onKeys = Object.keys(avState.days).filter(function(k){ return avState.days[k]===1; }).sort();
                         var tillEl = document.getElementById('avail-till') || document.querySelector('.avail');
-                        if (tillEl && onKeys.length) tillEl.textContent = 'Available till ' + onKeys[onKeys.length - 1];
+                        if (tillEl && onKeys.length) {
+                          tillEl.innerHTML = '<span style="color:#17803d;font-weight:800;">&#10003; Available till ' + onKeys[onKeys.length - 1] + '</span>';
+                        }
                         if (window.ReactNativeWebView) {
                           window.ReactNativeWebView.postMessage(JSON.stringify({ event: 'availability', data: { days: avState.days, slots: avState.slots } }));
                         }
@@ -460,6 +460,29 @@ export default function OcPartnerWebScreen({
                 var scr = document.getElementById('scr');
                 if (scr) scr.scrollTo(0, 0);
               }, true);
+            }
+            if (!document.getElementById('oc-addr-card')) {
+              var allBtns = Array.from(document.querySelectorAll('button, a, div'));
+              var tcEl = allBtns.find(function(el) {
+                return el.children.length === 0 && /terms and conditions/i.test(el.textContent || '');
+              });
+              if (tcEl) {
+                var tcWrap = tcEl.closest('button, a, div.c, section') || tcEl;
+                var addr = document.createElement('div');
+                addr.id = 'oc-addr-card';
+                addr.style.cssText = 'background:#f4f6fb;border-radius:12px;padding:14px 16px;margin:12px 0 10px;font-family:Mukta,system-ui,sans-serif;';
+                addr.innerHTML = [
+                  '<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">',
+                  '<div style="width:42px;height:42px;border-radius:10px;background:#35379f;color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;flex-shrink:0;">OC</div>',
+                  '<div><div style="font-weight:800;font-size:17px;color:#1f2937;line-height:1.2;">OMAA Company</div><div style="font-size:13px;color:#6b7280;">OC Partner</div></div>',
+                  '</div>',
+                  '<div style="display:flex;align-items:flex-start;gap:10px;color:#374151;font-size:13.5px;line-height:1.45;">',
+                  '<span style="color:#35379f;font-size:16px;line-height:1.2;">&#128205;</span>',
+                  '<span>Plot No. 197, Office No. 2, Gaur City 2 (Opp. Mahagun My Wood), Greater Noida West, Uttar Pradesh 201009</span>',
+                  '</div>'
+                ].join('');
+                tcWrap.parentNode.insertBefore(addr, tcWrap);
+              }
             }
           })();
           true;
