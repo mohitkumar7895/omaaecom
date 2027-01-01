@@ -115,6 +115,7 @@ export default function OcPartnerWebScreen({
     .replace(/<div class="ov" id="demop" hidden><div><\/div><\/div>/g, "")
     .replace(/<div class="fauth">[\s\S]*?<\/div>/g, "")
     .replace(/<div class="fb">[\s\S]*?<\/ul>/g, "")
+    .replace(/'OMAA Company estimate\\n'\+text/g, "'🛠️ *OMAA Company — Service Estimate*\\n━━━━━━━━━━━━━━━━━━\\n'+text+'\\n━━━━━━━━━━━━━━━━━━\\n✅ कृपया ऊपर दिए गए एस्टीमेट की पुष्टि करें।\\n📞 Support: 9999251966 | 🌐 omaacompany.com'")
     .replace(/if\(d\.isConnected&&!op\.hidden\)otpStep\(x\)/g, "if(d.isConnected&&!op.hidden){x.dataset.go=1;shut();draw();estStep(x)}")
     .replace(/x\.dataset\.selfie\?otpStep\(x\):selfieStep\(x\)/g, "x.dataset.selfie?(x.dataset.go=1,estStep(x)):selfieStep(x)")
     .replace(/ \(demo\)/g, "")
