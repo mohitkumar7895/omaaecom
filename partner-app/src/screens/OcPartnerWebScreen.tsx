@@ -271,6 +271,192 @@ export default function OcPartnerWebScreen({
                 var open = cp.hidden;
                 if (window.closeAll) window.closeAll('cp');
                 cp.hidden = !open;
+                if (!cp.hidden) {
+                  if (!cp.dataset.v2Init) {
+                    cp.dataset.v2Init = '1';
+                    cp.style.cssText = 'padding:0;margin:0;background:#f8f9fc;min-height:100vh;';
+                    var st = document.createElement('style');
+                    st.textContent = [
+                      '#oc-av-wrap{font-family:Mukta,system-ui,sans-serif;color:#1f2937;background:#f8f9fc;padding-bottom:24px;}',
+                      '#oc-av-hdr{background:#222428;color:#fff;padding:16px;display:flex;justify-content:space-between;align-items:center;}',
+                      '#oc-av-hdr h3{margin:0;font-size:19px;font-weight:800;line-height:1.25;}',
+                      '#oc-av-hdr p{margin:2px 0 0;font-size:13px;color:#d1d5db;}',
+                      '#oc-av-close{background:rgba(255,255,255,0.14);border:0;color:#fff;width:34px;height:34px;border-radius:8px;font-size:18px;cursor:pointer;}',
+                      '.oc-av-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px 16px 8px;}',
+                      '.oc-av-tab{border:1px solid #cbd5e1;background:#fff;color:#1f2937;border-radius:10px;padding:10px 4px;font:700 14px Mukta,sans-serif;cursor:pointer;text-align:center;}',
+                      '.oc-av-tab.act{background:#35379f;color:#fff;border-color:#35379f;}',
+                      '.oc-av-mbar{display:flex;justify-content:space-between;align-items:center;padding:8px 16px 6px;}',
+                      '.oc-av-mbar b{font-size:17px;font-weight:800;color:#111827;}',
+                      '.oc-av-nav{display:flex;gap:6px;}',
+                      '.oc-av-nav button{width:34px;height:34px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;color:#1f2937;}',
+                      '.oc-av-wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:4px 16px;text-align:center;font-size:13px;font-weight:700;color:#374151;}',
+                      '.oc-av-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:4px 16px 12px;}',
+                      '.oc-av-day{height:52px;border:1px solid #d1d5db;background:#fff;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 14px Mukta,sans-serif;color:#111827;cursor:pointer;padding:0;line-height:1.15;}',
+                      '.oc-av-day span{font-size:13px;margin-top:2px;font-weight:800;}',
+                      '.oc-av-day.past{background:#e5e7eb;border-color:#d1d5db;color:#4b5563;cursor:default;}',
+                      '.oc-av-day.on{background:#17803d;border-color:#17803d;color:#fff;}',
+                      '.oc-av-day.off{background:#b91c1c;border-color:#b91c1c;color:#fff;}',
+                      '.oc-av-leg{padding:4px 16px 10px;font-size:13px;color:#374151;line-height:1.6;}',
+                      '.oc-av-leg b.g{color:#17803d;margin-right:10px;}',
+                      '.oc-av-leg b.r{color:#b91c1c;margin-right:10px;}',
+                      '.oc-av-leg b.gr{color:#4b5563;}',
+                      '.oc-av-slots{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:12px 16px;}',
+                      '.oc-av-slot{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:12px 8px;font:700 13px Mukta,sans-serif;color:#1f2937;cursor:pointer;text-align:center;}',
+                      '.oc-av-slot.on{background:#17803d;border-color:#17803d;color:#fff;}',
+                      '.oc-av-foot{display:flex;gap:8px;padding:10px 16px 0;}',
+                      '.oc-av-btn{flex:1;min-height:46px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#1f2937;font:700 15px Mukta,sans-serif;cursor:pointer;}',
+                      '.oc-av-btn.p{background:#35379f;border-color:#35379f;color:#fff;}'
+                    ].join('');
+                    document.head.appendChild(st);
+
+                    var avState = { step: 1, mode: 'daily', y: new Date().getFullYear(), m: new Date().getMonth(), days: {}, slots: ['10:00 AM - 12:00 PM','12:00 PM - 02:00 PM','02:00 PM - 04:00 PM','04:00 PM - 06:00 PM'] };
+                    try {
+                      var savedAv = JSON.parse(localStorage.getItem('oc-avail-v2') || 'null');
+                      if (savedAv && savedAv.days) avState.days = savedAv.days;
+                      if (savedAv && Array.isArray(savedAv.slots)) avState.slots = savedAv.slots;
+                    } catch(ex) {}
+
+                    var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+                    var ALL_SLOTS = ['08:00 AM - 10:00 AM','10:00 AM - 12:00 PM','12:00 PM - 02:00 PM','02:00 PM - 04:00 PM','04:00 PM - 06:00 PM','06:00 PM - 08:00 PM','08:00 PM - 10:00 PM'];
+
+                    function dk(y,m,d){ return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+                    function renderAv() {
+                      var stepTxt = avState.step === 1 ? 'Step 1 of 3: Select date' : (avState.step === 2 ? 'Step 2 of 3: Select time slots' : 'Step 3 of 3: Confirm availability');
+                      var html = '<div id="oc-av-wrap">';
+                      html += '<div id="oc-av-hdr"><div><h3>OC Partner &middot; My Availability</h3><p>'+stepTxt+'</p></div><button type="button" id="oc-av-close">&times;</button></div>';
+                      if (avState.step === 1) {
+                        html += '<div class="oc-av-tabs">';
+                        html += '<button type="button" class="oc-av-tab '+(avState.mode==='daily'?'act':'')+'" data-m="daily">Daily</button>';
+                        html += '<button type="button" class="oc-av-tab '+(avState.mode==='weekly'?'act':'')+'" data-m="weekly">Weekly</button>';
+                        html += '<button type="button" class="oc-av-tab '+(avState.mode==='monthly'?'act':'')+'" data-m="monthly">Monthly</button>';
+                        html += '</div>';
+                        html += '<div class="oc-av-mbar"><b>'+MONTHS[avState.m]+' '+avState.y+'</b><div class="oc-av-nav"><button type="button" id="oc-av-prev">&lsaquo;</button><button type="button" id="oc-av-next">&rsaquo;</button></div></div>';
+                        html += '<div class="oc-av-wk"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>';
+                        html += '<div class="oc-av-grid">';
+                        var first = new Date(avState.y, avState.m, 1);
+                        var startCol = (first.getDay() + 6) % 7;
+                        var total = new Date(avState.y, avState.m + 1, 0).getDate();
+                        var today = new Date(); today.setHours(0,0,0,0);
+                        for (var i = 0; i < startCol; i++) html += '<div></div>';
+                        for (var d = 1; d <= total; d++) {
+                          var dt = new Date(avState.y, avState.m, d);
+                          var isPast = dt < today;
+                          var key = dk(avState.y, avState.m, d);
+                          var val = avState.days[key] || 0;
+                          if (isPast) {
+                            html += '<button type="button" class="oc-av-day past" disabled>'+d+'<span>&times;</span></button>';
+                          } else {
+                            var cls = val === 1 ? 'on' : (val === 2 ? 'off' : '');
+                            var sym = val === 1 ? '&#10003;' : (val === 2 ? '&times;' : '');
+                            html += '<button type="button" class="oc-av-day '+cls+'" data-d="'+d+'">'+d+(sym?'<span>'+sym+'</span>':'')+'</button>';
+                          }
+                        }
+                        html += '</div>';
+                        html += '<div class="oc-av-leg"><div><b class="g">&#10003; Selected</b><b class="r">&times; Rejected</b><b class="gr">&times; Grey: passed / booked</b></div><div>Tap once &#10003;, twice &times;, again to clear.</div></div>';
+                        if (avState.mode === 'monthly') {
+                          html += '<div class="oc-av-foot"><button type="button" class="oc-av-btn" id="oc-av-mall-on">&#10003; Mark Month</button><button type="button" class="oc-av-btn" id="oc-av-mall-clr">Clear Month</button></div>';
+                        }
+                        html += '<div class="oc-av-foot"><button type="button" class="oc-av-btn p" id="oc-av-next-step">Next: Time Slots &rarr;</button></div>';
+                      } else if (avState.step === 2) {
+                        html += '<div class="oc-av-slots">';
+                        ALL_SLOTS.forEach(function(sl) {
+                          var on = avState.slots.indexOf(sl) >= 0;
+                          html += '<button type="button" class="oc-av-slot '+(on?'on':'')+'" data-sl="'+sl+'">'+sl+'</button>';
+                        });
+                        html += '</div>';
+                        html += '<div class="oc-av-foot"><button type="button" class="oc-av-btn" id="oc-av-back-step">&larr; Back</button><button type="button" class="oc-av-btn p" id="oc-av-next-step">Next: Confirm &rarr;</button></div>';
+                      } else {
+                        var onCnt = Object.keys(avState.days).filter(function(k){ return avState.days[k]===1; }).length;
+                        var offCnt = Object.keys(avState.days).filter(function(k){ return avState.days[k]===2; }).length;
+                        html += '<div style="padding:16px;"><div style="background:#fff;border:1px solid #d1d5db;border-radius:12px;padding:16px;line-height:1.7;">';
+                        html += '<div><b>Selected Available Days:</b> '+onCnt+'</div>';
+                        html += '<div><b>Rejected / Off Days:</b> '+offCnt+'</div>';
+                        html += '<div><b>Active Time Slots:</b> '+(avState.slots.length ? avState.slots.join(', ') : 'None')+'</div>';
+                        html += '</div></div>';
+                        html += '<div class="oc-av-foot"><button type="button" class="oc-av-btn" id="oc-av-back-step">&larr; Back</button><button type="button" class="oc-av-btn p" id="oc-av-save">Confirm &amp; Save</button></div>';
+                      }
+                      html += '</div>';
+                      cp.innerHTML = html;
+
+                      var clsBtn = document.getElementById('oc-av-close');
+                      if (clsBtn) clsBtn.onclick = function(){ cp.hidden = true; };
+                      cp.querySelectorAll('.oc-av-tab').forEach(function(b){
+                        b.onclick = function(){ avState.mode = b.dataset.m; renderAv(); };
+                      });
+                      var prevB = document.getElementById('oc-av-prev');
+                      if (prevB) prevB.onclick = function(){ avState.m--; if(avState.m<0){avState.m=11;avState.y--;} renderAv(); };
+                      var nextB = document.getElementById('oc-av-next');
+                      if (nextB) nextB.onclick = function(){ avState.m++; if(avState.m>11){avState.m=0;avState.y++;} renderAv(); };
+
+                      cp.querySelectorAll('.oc-av-day[data-d]').forEach(function(b){
+                        b.onclick = function(){
+                          var d = parseInt(b.dataset.d, 10);
+                          var key = dk(avState.y, avState.m, d);
+                          var nextVal = ((avState.days[key] || 0) + 1) % 3;
+                          if (avState.mode === 'weekly') {
+                            var clicked = new Date(avState.y, avState.m, d);
+                            var monOffset = (clicked.getDay() + 6) % 7;
+                            var today = new Date(); today.setHours(0,0,0,0);
+                            for (var wi = 0; wi < 7; wi++) {
+                              var wd = new Date(avState.y, avState.m, d - monOffset + wi);
+                              if (wd >= today) {
+                                var wk = dk(wd.getFullYear(), wd.getMonth(), wd.getDate());
+                                if (nextVal === 0) delete avState.days[wk]; else avState.days[wk] = nextVal;
+                              }
+                            }
+                          } else {
+                            if (nextVal === 0) delete avState.days[key]; else avState.days[key] = nextVal;
+                          }
+                          renderAv();
+                        };
+                      });
+
+                      var mallOn = document.getElementById('oc-av-mall-on');
+                      if (mallOn) mallOn.onclick = function(){
+                        var total = new Date(avState.y, avState.m + 1, 0).getDate();
+                        var today = new Date(); today.setHours(0,0,0,0);
+                        for (var d = 1; d <= total; d++) {
+                          if (new Date(avState.y, avState.m, d) >= today) avState.days[dk(avState.y, avState.m, d)] = 1;
+                        }
+                        renderAv();
+                      };
+                      var mallClr = document.getElementById('oc-av-mall-clr');
+                      if (mallClr) mallClr.onclick = function(){
+                        var total = new Date(avState.y, avState.m + 1, 0).getDate();
+                        for (var d = 1; d <= total; d++) delete avState.days[dk(avState.y, avState.m, d)];
+                        renderAv();
+                      };
+
+                      cp.querySelectorAll('.oc-av-slot').forEach(function(b){
+                        b.onclick = function(){
+                          var sl = b.dataset.sl;
+                          var idx = avState.slots.indexOf(sl);
+                          if (idx >= 0) avState.slots.splice(idx, 1); else avState.slots.push(sl);
+                          renderAv();
+                        };
+                      });
+
+                      var nStep = document.getElementById('oc-av-next-step');
+                      if (nStep) nStep.onclick = function(){ avState.step++; renderAv(); };
+                      var bStep = document.getElementById('oc-av-back-step');
+                      if (bStep) bStep.onclick = function(){ avState.step--; renderAv(); };
+
+                      var saveB = document.getElementById('oc-av-save');
+                      if (saveB) saveB.onclick = function(){
+                        try { localStorage.setItem('oc-avail-v2', JSON.stringify({ days: avState.days, slots: avState.slots })); } catch(ex) {}
+                        var onKeys = Object.keys(avState.days).filter(function(k){ return avState.days[k]===1; }).sort();
+                        var tillEl = document.getElementById('avail-till') || document.querySelector('.avail');
+                        if (tillEl && onKeys.length) tillEl.textContent = 'Available till ' + onKeys[onKeys.length - 1];
+                        if (window.ReactNativeWebView) {
+                          window.ReactNativeWebView.postMessage(JSON.stringify({ event: 'availability', data: { days: avState.days, slots: avState.slots } }));
+                        }
+                        avState.step = 1;
+                        cp.hidden = true;
+                      };
+                    }
+                    renderAv();
+                  }
+                }
                 var scr = document.getElementById('scr');
                 if (scr) scr.scrollTo(0, 0);
               }, true);
