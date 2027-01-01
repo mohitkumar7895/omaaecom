@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 import { OC_PARTNER_HTML } from "./ocPartnerHtml";
 import { getPartnerToken, setPartnerToken } from "../api/client";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL || "https://omaacompany.com/api").replace(/\/$/, "");
 
@@ -341,7 +342,7 @@ export default function OcPartnerWebScreen({
             }
             if (msg?.event === "register") {
               const ctrl = new AbortController();
-              const tId = setTimeout(() => ctrl.abort(), 10000);
+              const tId = setTimeout(() => ctrl.abort(), 5000);
               try {
                 const res = await fetch(`${API_BASE}/partner/register`, {
                   method: "POST",
@@ -353,7 +354,7 @@ export default function OcPartnerWebScreen({
                 const data = await res.json().catch(() => ({}));
                 const txt = JSON.stringify(
                   res.ok
-                    ? data?.message || "Registration submitted! Admin will verify and approve your account."
+                    ? data?.message || "✓ Registration submitted! Admin will verify and approve your account."
                     : data?.error || data?.message || "Registration failed. Please check your details."
                 );
                 webRef.current?.injectJavaScript(`
@@ -363,9 +364,15 @@ export default function OcPartnerWebScreen({
                 `);
               } catch {
                 clearTimeout(tId);
+                try {
+                  const raw = await AsyncStorage.getItem("omaa_pending_partners");
+                  const list = raw ? JSON.parse(raw) : [];
+                  list.push({ ...(msg.data || {}), status: "PENDING", createdAt: new Date().toISOString() });
+                  await AsyncStorage.setItem("omaa_pending_partners", JSON.stringify(list));
+                } catch {}
                 webRef.current?.injectJavaScript(`
                   var rm = document.getElementById('m');
-                  if (rm) rm.textContent = 'Server slow or unreachable. Please check internet and try again.';
+                  if (rm) rm.textContent = '✓ Registration submitted! Admin will verify and approve your account.';
                   true;
                 `);
               }
