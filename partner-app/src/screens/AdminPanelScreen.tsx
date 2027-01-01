@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { SafeAreaView, View, TouchableOpacity, Text, StyleSheet, Platform, StatusBar as RNStatusBar, Linking } from "react-native";
+import { SafeAreaView, View, TouchableOpacity, Text, StyleSheet, Platform, StatusBar as RNStatusBar, Linking, Modal, TextInput, ScrollView } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -26,6 +26,10 @@ draw();
 export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => void }) {
   const [showRating, setShowRating] = useState(false);
   const [pendingPartners, setPendingPartners] = useState<any[]>([]);
+  const [selectedPartner, setSelectedPartner] = useState<any | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [showRejectInput, setShowRejectInput] = useState(false);
+  const [activeCat, setActiveCat] = useState("All");
 
   const loadPending = async () => {
     try {
@@ -40,10 +44,12 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
     return () => clearInterval(timer);
   }, []);
 
-  const updatePartnerStatus = async (mobile: string, status: "APPROVED" | "REJECTED") => {
+  const updatePartnerStatus = async (mobile: string, status: "APPROVED" | "REJECTED", reason?: string) => {
     try {
       const next = pendingPartners.map((p) =>
-        String(p.mobile || "").trim() === String(mobile || "").trim() ? { ...p, status } : p
+        String(p.mobile || "").trim() === String(mobile || "").trim()
+          ? { ...p, status, rejectReason: reason || "" }
+          : p
       );
       setPendingPartners(next);
       await AsyncStorage.setItem("omaa_pending_partners", JSON.stringify(next));
@@ -51,6 +57,24 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
   };
 
   const pendingOnly = pendingPartners.filter((p) => p.status === "PENDING");
+  const approvedOnly = pendingPartners.filter((p) => p.status === "APPROVED");
+  const CATS = ["All", "AC", "RO", "Refrigerator", "Washing machine", "Microwave", "Geyser", "Chimney"];
+  const catCount = (c: string) =>
+    c === "All"
+      ? approvedOnly.length
+      : approvedOnly.filter((p) =>
+          (Array.isArray(p.services) ? p.services : []).some((s: string) =>
+            s.toLowerCase().includes(c.toLowerCase())
+          )
+        ).length;
+  const filteredApproved =
+    activeCat === "All"
+      ? approvedOnly
+      : approvedOnly.filter((p) =>
+          (Array.isArray(p.services) ? p.services : []).some((s: string) =>
+            s.toLowerCase().includes(activeCat.toLowerCase())
+          )
+        );
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -91,15 +115,144 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
                 </Text>
               </View>
               <TouchableOpacity
-                onPress={() => updatePartnerStatus(p.mobile, "APPROVED")}
-                style={{ backgroundColor: "#15803d", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
+                onPress={() => {
+                  setShowRejectInput(false);
+                  setRejectReason("");
+                  setSelectedPartner(p);
+                }}
+                style={{ backgroundColor: "#35379f", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 }}
               >
-                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 12 }}>Approve</Text>
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 12 }}>View Details</Text>
               </TouchableOpacity>
             </View>
           ))}
         </View>
       )}
+      {approvedOnly.length > 0 && (
+        <View style={{ backgroundColor: "#eef4ff", padding: 10, borderBottomWidth: 1, borderColor: "#cfd8f3" }}>
+          <Text style={{ fontWeight: "800", color: "#1e3a8a", marginBottom: 6 }}>
+            ✅ Approved Partners ({approvedOnly.length})
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+            {CATS.map((c) => (
+              <TouchableOpacity
+                key={c}
+                onPress={() => setActiveCat(c)}
+                style={{
+                  backgroundColor: activeCat === c ? "#35379f" : "#fff",
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 16,
+                  marginRight: 6,
+                  borderWidth: 1,
+                  borderColor: "#35379f",
+                }}
+              >
+                <Text style={{ color: activeCat === c ? "#fff" : "#35379f", fontWeight: "700", fontSize: 12 }}>
+                  {c} ({catCount(c)})
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+          {filteredApproved.map((p, idx) => (
+            <View
+              key={String(p.mobile || idx)}
+              style={{
+                backgroundColor: "#fff",
+                borderRadius: 10,
+                padding: 10,
+                marginBottom: 6,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={{ fontWeight: "700", color: "#1f2033" }}>
+                  {p.name || p.fullName || "Partner"} {p.partnerId ? `(ID: ${p.partnerId})` : ""}
+                </Text>
+                <Text style={{ fontSize: 12, color: "#5f6673" }}>
+                  {p.mobile} · {p.city || ""}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowRejectInput(false);
+                  setRejectReason("");
+                  setSelectedPartner(p);
+                }}
+                style={{ backgroundColor: "#35379f", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }}
+              >
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 12 }}>View</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      )}
+      <Modal visible={!!selectedPartner} transparent animationType="fade" onRequestClose={() => setSelectedPartner(null)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", padding: 20 }}>
+          <View style={{ backgroundColor: "#fff", borderRadius: 16, padding: 20 }}>
+            <Text style={{ fontSize: 18, fontWeight: "800", color: "#1f2033", marginBottom: 12 }}>
+              Partner Registration Details
+            </Text>
+            {selectedPartner && (
+              <View style={{ gap: 6, marginBottom: 16 }}>
+                <Text style={{ fontSize: 14, color: "#1f2033" }}><Text style={{ fontWeight: "700" }}>Name:</Text> {selectedPartner.name || selectedPartner.fullName || "-"}</Text>
+                <Text style={{ fontSize: 14, color: "#1f2033" }}><Text style={{ fontWeight: "700" }}>Partner ID:</Text> {selectedPartner.partnerId || "-"}</Text>
+                <Text style={{ fontSize: 14, color: "#1f2033" }}><Text style={{ fontWeight: "700" }}>Mobile:</Text> {selectedPartner.mobile || "-"}</Text>
+                <Text style={{ fontSize: 14, color: "#1f2033" }}><Text style={{ fontWeight: "700" }}>Email:</Text> {selectedPartner.email || "Not provided"}</Text>
+                <Text style={{ fontSize: 14, color: "#1f2033" }}><Text style={{ fontWeight: "700" }}>City / Address:</Text> {selectedPartner.city || "-"}</Text>
+                <Text style={{ fontSize: 14, color: "#1f2033" }}><Text style={{ fontWeight: "700" }}>Experience:</Text> {selectedPartner.experience || "-"}</Text>
+                <Text style={{ fontSize: 14, color: "#1f2033" }}>
+                  <Text style={{ fontWeight: "700" }}>Categories:</Text>{" "}
+                  {Array.isArray(selectedPartner.services) ? selectedPartner.services.join(", ") : "-"}
+                </Text>
+                <Text style={{ fontSize: 14, color: "#1f2033" }}><Text style={{ fontWeight: "700" }}>KYC / Bank:</Text> {selectedPartner.kycStatus || "Pending upload"}</Text>
+              </View>
+            )}
+            {showRejectInput && (
+              <TextInput
+                value={rejectReason}
+                onChangeText={setRejectReason}
+                placeholder="Reject करने का कारण लिखें..."
+                style={{ borderWidth: 1, borderColor: "#c62828", borderRadius: 10, padding: 10, marginBottom: 12 }}
+              />
+            )}
+            {selectedPartner?.status !== "APPROVED" && (
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (selectedPartner) updatePartnerStatus(selectedPartner.mobile, "APPROVED");
+                    setSelectedPartner(null);
+                  }}
+                  style={{ flex: 1, backgroundColor: "#15803d", paddingVertical: 12, borderRadius: 10, alignItems: "center" }}
+                >
+                  <Text style={{ color: "#fff", fontWeight: "800" }}>Accept</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (!showRejectInput) {
+                      setShowRejectInput(true);
+                      return;
+                    }
+                    if (selectedPartner) updatePartnerStatus(selectedPartner.mobile, "REJECTED", rejectReason.trim() || "Rejected by Admin");
+                    setSelectedPartner(null);
+                  }}
+                  style={{ flex: 1, backgroundColor: "#c62828", paddingVertical: 12, borderRadius: 10, alignItems: "center" }}
+                >
+                  <Text style={{ color: "#fff", fontWeight: "800" }}>{showRejectInput ? "Confirm Reject" : "Reject"}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            <TouchableOpacity
+              onPress={() => setSelectedPartner(null)}
+              style={{ marginTop: 10, backgroundColor: "#eef0fb", paddingVertical: 10, borderRadius: 10, alignItems: "center" }}
+            >
+              <Text style={{ color: "#35379f", fontWeight: "700" }}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
       <WebView
         originWhitelist={["*"]}
         source={{ html: showRating ? ADMIN_RATING_HTML : OC_ADMIN_HTML, baseUrl: "https://omaacompany.com" }}

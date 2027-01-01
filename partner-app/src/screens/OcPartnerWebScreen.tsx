@@ -306,6 +306,14 @@ export default function OcPartnerWebScreen({
             }
             if (msg?.event === "logout") {
               await setPartnerToken(null);
+              webRef.current?.injectJavaScript(`
+                try {
+                  Object.keys(localStorage).forEach(function(k){
+                    if (k.indexOf('oc-') === 0 && k !== 'oc-lang') localStorage.removeItem(k);
+                  });
+                } catch(e) {}
+                true;
+              `);
               onLogout();
               return;
             }
@@ -349,6 +357,9 @@ export default function OcPartnerWebScreen({
                 } catch {}
                 if (approvedPartner) {
                   await setPartnerToken(`local_${idVal}`);
+                  const pNm = JSON.stringify(approvedPartner.name || approvedPartner.fullName || "OMAA Partner");
+                  const p4Id = JSON.stringify(approvedPartner.partnerId || String(Math.floor(1000 + Math.random() * 9000)));
+                  const pCt = JSON.stringify(Array.isArray(approvedPartner.services) && approvedPartner.services.length ? approvedPartner.services.join(", ") : "All categories");
                   webRef.current?.injectJavaScript(`
                     try {
                       localStorage.removeItem('oc-out');
@@ -356,6 +367,12 @@ export default function OcPartnerWebScreen({
                       location.hash = '';
                       var lm = document.getElementById('lm');
                       if (lm) lm.textContent = '';
+                      var hb = document.querySelector('header .who b');
+                      if (hb) hb.textContent = ${pNm};
+                      var hs = document.querySelector('header .who small');
+                      if (hs) hs.textContent = 'ID: ' + ${p4Id};
+                      var hc = document.querySelector('header .who .cat');
+                      if (hc) hc.textContent = ${pCt};
                     } catch(e) {}
                     true;
                   `);
@@ -418,7 +435,8 @@ export default function OcPartnerWebScreen({
                   });
                 } catch {}
                 clearTimeout(tId);
-                list.push({ ...regData, status: "PENDING", createdAt: new Date().toISOString() });
+                const autoId = String(Math.floor(1000 + Math.random() * 9000));
+                list.push({ ...regData, partnerId: autoId, status: "PENDING", createdAt: new Date().toISOString() });
                 await AsyncStorage.setItem("omaa_pending_partners", JSON.stringify(list));
                 webRef.current?.injectJavaScript(`
                   (function(){
