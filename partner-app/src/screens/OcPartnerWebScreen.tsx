@@ -337,11 +337,30 @@ export default function OcPartnerWebScreen({
                 syncWithBackend();
               } else {
                 let isPending = false;
+                let approvedPartner: any = null;
                 try {
                   const raw = await AsyncStorage.getItem("omaa_pending_partners");
                   const list = raw ? JSON.parse(raw) : [];
-                  isPending = list.some((p: any) => String(p.mobile || "").trim() === idVal && p.status === "PENDING");
+                  const match = list.find((p: any) => String(p.mobile || "").trim() === idVal);
+                  if (match) {
+                    if (match.status === "PENDING") isPending = true;
+                    else if (match.status === "APPROVED" && String(match.password || "") === passVal) approvedPartner = match;
+                  }
                 } catch {}
+                if (approvedPartner) {
+                  await setPartnerToken(`local_${idVal}`);
+                  webRef.current?.injectJavaScript(`
+                    try {
+                      localStorage.removeItem('oc-out');
+                      window.ocOut = false;
+                      location.hash = '';
+                      var lm = document.getElementById('lm');
+                      if (lm) lm.textContent = '';
+                    } catch(e) {}
+                    true;
+                  `);
+                  return;
+                }
                 if (isPending || /pending|approv/i.test(String(data?.error || data?.message || ""))) {
                   webRef.current?.injectJavaScript(`
                     (function(){

@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { SafeAreaView, View, TouchableOpacity, Text, StyleSheet, Platform, StatusBar as RNStatusBar, Linking } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { OC_ADMIN_HTML } from "./ocAdminHtml";
 
 const ADMIN_RATING_HTML = `<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OMAA Admin: कस्टमर रेटिंग</title>
@@ -24,6 +25,30 @@ draw();
 
 export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => void }) {
   const [showRating, setShowRating] = useState(false);
+  const [pendingPartners, setPendingPartners] = useState<any[]>([]);
+
+  const loadPending = async () => {
+    try {
+      const raw = await AsyncStorage.getItem("omaa_pending_partners");
+      setPendingPartners(raw ? JSON.parse(raw) : []);
+    } catch {}
+  };
+
+  useEffect(() => {
+    loadPending();
+  }, []);
+
+  const updatePartnerStatus = async (mobile: string, status: "APPROVED" | "REJECTED") => {
+    try {
+      const next = pendingPartners.map((p) =>
+        String(p.mobile || "").trim() === String(mobile || "").trim() ? { ...p, status } : p
+      );
+      setPendingPartners(next);
+      await AsyncStorage.setItem("omaa_pending_partners", JSON.stringify(next));
+    } catch {}
+  };
+
+  const pendingOnly = pendingPartners.filter((p) => p.status === "PENDING");
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -39,6 +64,40 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
           <Text style={styles.backTxt}>{showRating ? "← Admin Panel" : "⭐ कस्टमर रेटिंग"}</Text>
         </TouchableOpacity>
       </View>
+      {pendingOnly.length > 0 && (
+        <View style={{ backgroundColor: "#fff7d6", padding: 10, borderBottomWidth: 1, borderColor: "#e5d388" }}>
+          <Text style={{ fontWeight: "800", color: "#6b4e00", marginBottom: 6 }}>
+            🔔 New Partner Registrations ({pendingOnly.length})
+          </Text>
+          {pendingOnly.map((p, idx) => (
+            <View
+              key={String(p.mobile || idx)}
+              style={{
+                backgroundColor: "#fff",
+                borderRadius: 10,
+                padding: 10,
+                marginBottom: 6,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={{ fontWeight: "700", color: "#1f2033" }}>{p.name || p.fullName || "Partner"}</Text>
+                <Text style={{ fontSize: 12, color: "#5f6673" }}>
+                  {p.mobile} · {p.city || ""} · {Array.isArray(p.services) ? p.services.join(", ") : ""}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => updatePartnerStatus(p.mobile, "APPROVED")}
+                style={{ backgroundColor: "#15803d", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
+              >
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 12 }}>Approve</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      )}
       <WebView
         originWhitelist={["*"]}
         source={{ html: showRating ? ADMIN_RATING_HTML : OC_ADMIN_HTML, baseUrl: "https://omaacompany.com" }}
