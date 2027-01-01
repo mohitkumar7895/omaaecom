@@ -114,6 +114,7 @@ export default function OcPartnerWebScreen({
     .replace(/<button[^>]*id="test"[^>]*>.*?<\/button>/g, "")
     .replace(/<div class="ov" id="demop" hidden><div><\/div><\/div>/g, "")
     .replace(/<div class="fauth">[\s\S]*?<\/div>/g, "")
+    .replace(/<div class="fb">[\s\S]*?<\/ul>/g, "")
     .replace(/if\(d\.isConnected&&!op\.hidden\)otpStep\(x\)/g, "if(d.isConnected&&!op.hidden){x.dataset.go=1;shut();draw();estStep(x)}")
     .replace(/x\.dataset\.selfie\?otpStep\(x\):selfieStep\(x\)/g, "x.dataset.selfie?(x.dataset.go=1,estStep(x)):selfieStep(x)")
     .replace(/ \(demo\)/g, "")
