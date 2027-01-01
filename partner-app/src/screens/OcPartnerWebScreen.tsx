@@ -484,6 +484,12 @@ export default function OcPartnerWebScreen({
                 tcWrap.parentNode.insertBefore(addr, tcWrap);
               }
             }
+            document.querySelectorAll('.card, .jcard, article, main > div').forEach(function(el) {
+              var txt = el.textContent || '';
+              if (/Anita G\.|98XXX XXX01/i.test(txt) && txt.length < 400) {
+                el.remove();
+              }
+            });
           })();
           true;
         `}
