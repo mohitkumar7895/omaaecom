@@ -113,6 +113,8 @@ export default function OcPartnerWebScreen({
     .replace(/Ask the customer for the OTP\. Demo OTP: 1234/g, "Ask the customer for the OTP.")
     .replace(/<button[^>]*id="test"[^>]*>.*?<\/button>/g, "")
     .replace(/<div class="ov" id="demop" hidden><div><\/div><\/div>/g, "")
+    .replace(/if\(d\.isConnected&&!op\.hidden\)otpStep\(x\)/g, "if(d.isConnected&&!op.hidden){x.dataset.go=1;shut();draw();estStep(x)}")
+    .replace(/x\.dataset\.selfie\?otpStep\(x\):selfieStep\(x\)/g, "x.dataset.selfie?(x.dataset.go=1,estStep(x)):selfieStep(x)")
     .replace(/ \(demo\)/g, "")
     .replace(/ \(sample\)/g, "")
     .replace(/Sample Partner/g, pName)
@@ -191,6 +193,62 @@ export default function OcPartnerWebScreen({
                   }
                 }));
               }, true);
+            }
+            var up = document.getElementById('upay');
+            if (up && !up.dataset.shotHooked) {
+              up.dataset.shotHooked = '1';
+              new MutationObserver(function() {
+                if (up.hidden) return;
+                var box = up.firstChild;
+                var btn = box && box.querySelector('button.gbtn');
+                if (!btn || box.querySelector('#upay_shot_lbl')) return;
+                window._upayShot = '';
+                var lbl = document.createElement('label');
+                lbl.id = 'upay_shot_lbl';
+                lbl.className = 'btn';
+                lbl.style.marginTop = '8px';
+                lbl.textContent = '📷 Upload Payment Screenshot (Required)';
+                var inp = document.createElement('input');
+                inp.type = 'file';
+                inp.accept = 'image/*';
+                inp.hidden = true;
+                var prev = document.createElement('img');
+                prev.style.cssText = 'display:none;max-width:140px;margin:6px auto;border-radius:8px';
+                inp.onchange = function() {
+                  var f = inp.files && inp.files[0];
+                  if (!f) return;
+                  var im = new Image(), u = URL.createObjectURL(f);
+                  im.onload = function() {
+                    var k = Math.min(1, 720 / Math.max(im.width, im.height));
+                    var c = document.createElement('canvas');
+                    c.width = im.width * k; c.height = im.height * k;
+                    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+                    URL.revokeObjectURL(u);
+                    window._upayShot = c.toDataURL('image/jpeg', 0.75);
+                    prev.src = window._upayShot;
+                    prev.style.display = 'block';
+                    lbl.textContent = '✓ Screenshot added (Tap to change)';
+                  };
+                  im.src = u;
+                };
+                lbl.appendChild(inp);
+                btn.before(lbl, prev);
+                btn.addEventListener('click', function(ev) {
+                  if (!window._upayShot) {
+                    ev.preventDefault();
+                    ev.stopImmediatePropagation();
+                    var st = box.querySelector('[role=status]');
+                    if (st) st.textContent = 'Please upload payment screenshot (Required).';
+                  } else if (window.payments && !window.payments._shotPatched) {
+                    window.payments._shotPatched = true;
+                    var origAdd = window.payments.add;
+                    window.payments.add = function(r) {
+                      r.screenshot = window._upayShot || '';
+                      return origAdd.call(this, r);
+                    };
+                  }
+                }, true);
+              }).observe(up, { attributes: true, childList: true });
             }
           })();
           true;

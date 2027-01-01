@@ -12,6 +12,7 @@ import {
   BackHandler,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
 import { apiRequest, getPartnerCache, getPartnerToken, setPartnerCache, setPartnerToken } from "./src/api/client";
