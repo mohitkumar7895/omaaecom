@@ -120,6 +120,7 @@ export default function OcPartnerWebScreen({
     .replace(/x\.dataset\.selfie\?otpStep\(x\):selfieStep\(x\)/g, "x.dataset.selfie?(x.dataset.go=1,estStep(x)):selfieStep(x)")
     .replace(/ \(demo\)/g, "")
     .replace(/ \(sample\)/g, "")
+    .replace(/<\/head>/i, "<style>:is(#hm,#hh) .loc.dn{margin:6px 0 0!important}</style></head>")
     .replace(/Sample Partner/g, pName)
     .replace(/ID: 4826/g, `ID: ${pId}`)
     .replace(/ref=4826/g, `ref=${pId}`)
