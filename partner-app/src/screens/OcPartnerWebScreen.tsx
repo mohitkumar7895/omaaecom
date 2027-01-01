@@ -340,22 +340,35 @@ export default function OcPartnerWebScreen({
               return;
             }
             if (msg?.event === "register") {
-              const res = await fetch(`${API_BASE}/partner/register`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(msg.data || {}),
-              });
-              const data = await res.json().catch(() => ({}));
-              const txt = JSON.stringify(
-                res.ok
-                  ? data?.message || "Registration submitted! Admin will verify and approve your account."
-                  : data?.error || data?.message || "Registration failed. Please check your details."
-              );
-              webRef.current?.injectJavaScript(`
-                var rm = document.getElementById('m');
-                if (rm) rm.textContent = ${txt};
-                true;
-              `);
+              const ctrl = new AbortController();
+              const tId = setTimeout(() => ctrl.abort(), 10000);
+              try {
+                const res = await fetch(`${API_BASE}/partner/register`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(msg.data || {}),
+                  signal: ctrl.signal,
+                });
+                clearTimeout(tId);
+                const data = await res.json().catch(() => ({}));
+                const txt = JSON.stringify(
+                  res.ok
+                    ? data?.message || "Registration submitted! Admin will verify and approve your account."
+                    : data?.error || data?.message || "Registration failed. Please check your details."
+                );
+                webRef.current?.injectJavaScript(`
+                  var rm = document.getElementById('m');
+                  if (rm) rm.textContent = ${txt};
+                  true;
+                `);
+              } catch {
+                clearTimeout(tId);
+                webRef.current?.injectJavaScript(`
+                  var rm = document.getElementById('m');
+                  if (rm) rm.textContent = 'Server slow or unreachable. Please check internet and try again.';
+                  true;
+                `);
+              }
               return;
             }
             const token = await getPartnerToken();
