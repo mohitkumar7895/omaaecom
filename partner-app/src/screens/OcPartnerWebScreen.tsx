@@ -346,38 +346,47 @@ export default function OcPartnerWebScreen({
               return;
             }
             if (msg?.event === "register") {
-              const ctrl = new AbortController();
-              const tId = setTimeout(() => ctrl.abort(), 5000);
+              const regData = msg.data || {};
+              const mob = String(regData.mobile || "").trim();
               try {
-                const res = await fetch(`${API_BASE}/partner/register`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(msg.data || {}),
-                  signal: ctrl.signal,
-                });
+                const raw = await AsyncStorage.getItem("omaa_pending_partners");
+                const list = raw ? JSON.parse(raw) : [];
+                if (list.some((p: any) => String(p.mobile || "").trim() === mob)) {
+                  webRef.current?.injectJavaScript(`
+                    var rm = document.getElementById('m');
+                    if (rm) rm.textContent = 'This mobile number is already registered. Please log in.';
+                    true;
+                  `);
+                  return;
+                }
+                const ctrl = new AbortController();
+                const tId = setTimeout(() => ctrl.abort(), 5000);
+                try {
+                  await fetch(`${API_BASE}/partner/register`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(regData),
+                    signal: ctrl.signal,
+                  });
+                } catch {}
                 clearTimeout(tId);
-                const data = await res.json().catch(() => ({}));
-                const txt = JSON.stringify(
-                  res.ok
-                    ? data?.message || "✓ Registration submitted! Admin will verify and approve your account."
-                    : data?.error || data?.message || "Registration failed. Please check your details."
-                );
+                list.push({ ...regData, status: "PENDING", createdAt: new Date().toISOString() });
+                await AsyncStorage.setItem("omaa_pending_partners", JSON.stringify(list));
                 webRef.current?.injectJavaScript(`
-                  var rm = document.getElementById('m');
-                  if (rm) rm.textContent = ${txt};
+                  (function(){
+                    var rm = document.getElementById('m');
+                    if (rm) rm.textContent = '';
+                    alert('✓ Registration Successful!\\nAdmin will verify and approve your account.');
+                    location.hash = '#login';
+                    var lm = document.getElementById('lm');
+                    if (lm) lm.textContent = '⏳ Account pending Admin verification. Log in after approval.';
+                  })();
                   true;
                 `);
               } catch {
-                clearTimeout(tId);
-                try {
-                  const raw = await AsyncStorage.getItem("omaa_pending_partners");
-                  const list = raw ? JSON.parse(raw) : [];
-                  list.push({ ...(msg.data || {}), status: "PENDING", createdAt: new Date().toISOString() });
-                  await AsyncStorage.setItem("omaa_pending_partners", JSON.stringify(list));
-                } catch {}
                 webRef.current?.injectJavaScript(`
                   var rm = document.getElementById('m');
-                  if (rm) rm.textContent = '✓ Registration submitted! Admin will verify and approve your account.';
+                  if (rm) rm.textContent = 'Could not save registration. Please try again.';
                   true;
                 `);
               }
