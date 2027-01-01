@@ -336,12 +336,41 @@ export default function OcPartnerWebScreen({
                 `);
                 syncWithBackend();
               } else {
-                const err = JSON.stringify(data?.error || data?.message || "Invalid mobile or password.");
-                webRef.current?.injectJavaScript(`
-                  var lm = document.getElementById('lm');
-                  if (lm) lm.textContent = ${err};
-                  true;
-                `);
+                let isPending = false;
+                try {
+                  const raw = await AsyncStorage.getItem("omaa_pending_partners");
+                  const list = raw ? JSON.parse(raw) : [];
+                  isPending = list.some((p: any) => String(p.mobile || "").trim() === idVal && p.status === "PENDING");
+                } catch {}
+                if (isPending || /pending|approv/i.test(String(data?.error || data?.message || ""))) {
+                  webRef.current?.injectJavaScript(`
+                    (function(){
+                      var lm = document.getElementById('lm');
+                      if (lm) { lm.textContent = '⏳ Account pending Admin approval.'; lm.style.color = '#c62828'; }
+                      var old = document.getElementById('pend_pop');
+                      if (old) old.remove();
+                      var ov = document.createElement('div');
+                      ov.id = 'pend_pop';
+                      ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(15,17,45,0.65);display:flex;align-items:center;justify-content:center;padding:20px';
+                      ov.innerHTML = '<div style="background:#fff;border:2px solid #c62828;border-radius:20px;padding:24px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 16px 40px rgba(198,40,40,0.22);font-family:Mukta,sans-serif">'
+                        + '<div style="width:60px;height:60px;border-radius:50%;background:#c62828;color:#fff;font-size:32px;font-weight:800;line-height:60px;margin:0 auto 12px">!</div>'
+                        + '<h3 style="margin:0 0 6px;font-size:20px;color:#c62828">Admin Approval Pending</h3>'
+                        + '<p style="margin:0 0 18px;font-size:14px;color:#4b5563">आपका अकाउंट अभी Admin से Approve नहीं हुआ है। Admin की मंज़ूरी के बाद ही आप लॉगिन कर पाएंगे।</p>'
+                        + '<button type="button" id="pend_ok_btn" style="width:100%;min-height:46px;border:0;border-radius:12px;background:#c62828;color:#fff;font:700 16px Mukta,sans-serif;cursor:pointer">OK</button>'
+                        + '</div>';
+                      document.body.appendChild(ov);
+                      document.getElementById('pend_ok_btn').onclick = function() { ov.remove(); };
+                    })();
+                    true;
+                  `);
+                } else {
+                  const err = JSON.stringify(data?.error || data?.message || "Invalid mobile or password.");
+                  webRef.current?.injectJavaScript(`
+                    var lm = document.getElementById('lm');
+                    if (lm) { lm.textContent = ${err}; lm.style.color = '#c62828'; }
+                    true;
+                  `);
+                }
               }
               return;
             }
@@ -376,10 +405,24 @@ export default function OcPartnerWebScreen({
                   (function(){
                     var rm = document.getElementById('m');
                     if (rm) rm.textContent = '';
-                    alert('✓ Registration Successful!\\nAdmin will verify and approve your account.');
-                    location.hash = '#login';
-                    var lm = document.getElementById('lm');
-                    if (lm) lm.textContent = '⏳ Account pending Admin verification. Log in after approval.';
+                    var old = document.getElementById('reg_ok_pop');
+                    if (old) old.remove();
+                    var ov = document.createElement('div');
+                    ov.id = 'reg_ok_pop';
+                    ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(15,17,45,0.65);display:flex;align-items:center;justify-content:center;padding:20px';
+                    ov.innerHTML = '<div style="background:#fff;border-radius:20px;padding:24px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 16px 40px rgba(0,0,0,0.22);font-family:Mukta,sans-serif">'
+                      + '<div style="width:60px;height:60px;border-radius:50%;background:#15803d;color:#fff;font-size:32px;line-height:60px;margin:0 auto 12px">✓</div>'
+                      + '<h3 style="margin:0 0 6px;font-size:20px;color:#1f2033">Registration Successful!</h3>'
+                      + '<p style="margin:0 0 18px;font-size:14px;color:#5f6673">Admin will verify and approve your account. You can log in once approved.</p>'
+                      + '<button type="button" id="reg_ok_btn" style="width:100%;min-height:46px;border:0;border-radius:12px;background:#35379f;color:#fff;font:700 16px Mukta,sans-serif;cursor:pointer">Go to Login</button>'
+                      + '</div>';
+                    document.body.appendChild(ov);
+                    document.getElementById('reg_ok_btn').onclick = function() {
+                      ov.remove();
+                      location.hash = '#login';
+                      var lm = document.getElementById('lm');
+                      if (lm) lm.textContent = '⏳ Account pending Admin verification. Log in after approval.';
+                    };
                   })();
                   true;
                 `);
