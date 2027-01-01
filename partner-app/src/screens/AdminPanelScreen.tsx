@@ -36,6 +36,8 @@ export default function AdminPanelScreen({ onExitAdmin }: { onExitAdmin: () => v
 
   useEffect(() => {
     loadPending();
+    const timer = setInterval(loadPending, 3000);
+    return () => clearInterval(timer);
   }, []);
 
   const updatePartnerStatus = async (mobile: string, status: "APPROVED" | "REJECTED") => {
