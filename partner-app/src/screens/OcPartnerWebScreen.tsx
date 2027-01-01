@@ -541,6 +541,11 @@ export default function OcPartnerWebScreen({
               const data = await res.json().catch(() => ({}));
               if (res.ok && data?.token) {
                 await setPartnerToken(data.token);
+                const bp = data?.partner || data?.user || null;
+                const bpNm = JSON.stringify(bp?.name || bp?.fullName || "");
+                const bpId = JSON.stringify(bp?.partnerId || bp?.code || "");
+                const bpCt = JSON.stringify(Array.isArray(bp?.services) && bp.services.length ? bp.services.join(", ") : (bp?.category || ""));
+                const bpJson = JSON.stringify(bp || {});
                 webRef.current?.injectJavaScript(`
                   try {
                     localStorage.removeItem('oc-out');
@@ -548,6 +553,15 @@ export default function OcPartnerWebScreen({
                     location.hash = '';
                     var lm = document.getElementById('lm');
                     if (lm) lm.textContent = '';
+                    if (${bpNm}) {
+                      localStorage.setItem('oc-user', ${bpJson});
+                      var hb = document.querySelector('header .who b');
+                      if (hb) hb.textContent = ${bpNm};
+                      var hs = document.querySelector('header .who small');
+                      if (hs && ${bpId}) hs.textContent = 'ID: ' + ${bpId};
+                      var hc = document.querySelector('header .who .cat');
+                      if (hc && ${bpCt}) hc.textContent = ${bpCt};
+                    }
                   } catch(e) {}
                   true;
                 `);
@@ -569,11 +583,13 @@ export default function OcPartnerWebScreen({
                   const pNm = JSON.stringify(approvedPartner.name || approvedPartner.fullName || "OMAA Partner");
                   const p4Id = JSON.stringify(approvedPartner.partnerId || String(Math.floor(1000 + Math.random() * 9000)));
                   const pCt = JSON.stringify(Array.isArray(approvedPartner.services) && approvedPartner.services.length ? approvedPartner.services.join(", ") : "All categories");
+                  const pJson = JSON.stringify(approvedPartner);
                   webRef.current?.injectJavaScript(`
                     try {
                       localStorage.removeItem('oc-out');
                       window.ocOut = false;
                       location.hash = '';
+                      localStorage.setItem('oc-user', ${pJson});
                       var lm = document.getElementById('lm');
                       if (lm) lm.textContent = '';
                       var hb = document.querySelector('header .who b');
